@@ -1,9 +1,15 @@
 name: CI
 
 on:
+  # Pull requests only (main is protected, so everything reaches it through a PR),
+  # and skipped when the PR touches nothing but docs / repo metadata.
   pull_request:
-  push:
-    branches: [main]
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - '.github/**'
+      - '.gitignore'
+      - 'LICENSE*'
 
 permissions:
   contents: read
