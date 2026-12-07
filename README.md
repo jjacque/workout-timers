@@ -63,10 +63,10 @@ to the same value as `storePassword`.
 and build:
 
 ```bash
-./gradlew assembleRelease   # -> app/build/outputs/apk/release/app-release.apk
+./gradlew assembleRelease   # -> app/build/outputs/apk/release/info.jerli.workouttimers.apk
 ```
 
-Without `keystore.properties` the same command produces `app-release-unsigned.apk`, which cannot
+Without `keystore.properties` the same command produces an unsigned `info.jerli.workouttimers.apk`, which cannot
 be installed. The application id is `info.jerli.workouttimers` (the Kotlin package stays
 `com.example.workouttimers`).
 

@@ -54,6 +54,16 @@ android {
     buildFeatures {
         compose = true
     }
+
+    // Name the release APK after the application id (legacy variant API; AGP 9 removes it).
+    applicationVariants.all {
+        if (buildType.name == "release") {
+            outputs.all {
+                (this as com.android.build.gradle.internal.api.BaseVariantOutputImpl).outputFileName =
+                    "info.jerli.workouttimers.apk"
+            }
+        }
+    }
 }
 
 dependencies {
