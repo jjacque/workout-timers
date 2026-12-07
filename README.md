@@ -57,6 +57,9 @@ keyAlias=release
 keyPassword=...
 ```
 
+With the default PKCS12 keystore (JDK 9+), keytool asks for only one password: set `keyPassword`
+to the same value as `storePassword`.
+
 and build:
 
 ```bash
