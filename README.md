@@ -1,0 +1,55 @@
+# Workout Timers
+
+Android app (Kotlin, Jetpack Compose, min SDK 26).
+
+- **Timer**: name, background color, duration (min:sec).
+- **Sequence**: ordered list of timers and series.
+- **Serie**: a sequence repeated N times (can be nested; loops are blocked).
+- **Run**: full-screen colored countdown, beeps last 3 s + at each step end, vibration, screen kept on.
+  Controls: previous, pause, next, quit.
+  Runs in a foreground service (wake lock + ongoing notification with Pause/Next/Stop), so it keeps
+  going with the screen off or the app in the background.
+
+Week tab: Monday-Sunday, each day holds any number of sequences (added with +, removed with ✕).
+Each entry can have a label shown in front of the sequence name ("Morning · Workout", "10AM · …"): type it when adding, or tap an entry to change it. ▶ on an entry runs that sequence. Today is highlighted.
+The plan is included in YAML export/import and sharing (`week:` section).
+
+Editing: timers and sequences open in full-screen editors with a ✕ (discard) and ✓ (save) button.
+Each list item has a ⋮ menu: Edit, Duplicate, Delete.
+
+Export / import: ⋮ menu on the home screen -> Export to file (YAML), Import from file
+(add to existing or replace everything), Share (sends `workout-timers.yaml` as a file). Format example:
+
+```yaml
+version: 1
+timers:
+  - id: t1
+    name: "Work"
+    color: "#E53935"
+    seconds: 40
+sequences:
+  - id: s1
+    name: "Round"
+    items:
+      - timer: t1
+      - serie: s1   # a serie references another sequence; loops are dropped on import
+        times: 3
+```
+
+Data stored as JSON in the app's private storage. A sample workout is seeded on first launch.
+
+## Xiaomi HyperOS note
+
+HyperOS kills background apps aggressively. For reliable screen-off timing: Settings > Apps >
+Workout Timers > Battery saver = **No restrictions**, enable **Autostart**, and lock the app in
+the recents screen. Allow notifications.
+
+## Build
+
+Open this folder in Android Studio (Koala or newer) and Run. Or from CLI with an Android SDK
+installed (JDK 17+):
+
+```bash
+gradle wrapper --gradle-version 8.11.1
+./gradlew assembleDebug
+```

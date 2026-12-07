@@ -1,0 +1,107 @@
+package com.example.workouttimers
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+
+/** Persists [AppData] as JSON in the app's private files dir. */
+class Store(context: Context) {
+    private val file = File(context.filesDir, "data.json")
+
+    fun load(): AppData = try {
+        if (file.exists()) parse(file.readText()) else seed()
+    } catch (e: Exception) {
+        seed()
+    }
+
+    fun save(data: AppData) {
+        val tmp = File(file.parentFile, "data.json.tmp")
+        tmp.writeText(toJson(data))
+        tmp.renameTo(file)
+    }
+
+    private fun seed(): AppData {
+        val warm = TimerDef(name = "Warm-up", color = Palette[5], seconds = 60)
+        val work = TimerDef(name = "Work", color = Palette[0], seconds = 40)
+        val rest = TimerDef(name = "Rest", color = Palette[8], seconds = 20)
+        val round = WorkoutSequence(name = "Round", items = listOf(TimerItem(work.id), TimerItem(rest.id)))
+        val workout = WorkoutSequence(
+            name = "Workout",
+            items = listOf(TimerItem(warm.id), SerieItem(round.id, 3)),
+        )
+        return AppData(listOf(warm, work, rest), listOf(round, workout))
+    }
+
+    private fun toJson(d: AppData): String = JSONObject().apply {
+        put("timers", JSONArray().apply {
+            d.timers.forEach {
+                put(JSONObject().put("id", it.id).put("name", it.name).put("color", it.color).put("seconds", it.seconds))
+            }
+        })
+        put("week", JSONArray().apply {
+            d.week.forEach { day ->
+                put(JSONArray().apply {
+                    day.forEach { put(JSONObject().put("seq", it.sequenceId).put("label", it.label)) }
+                })
+            }
+        })
+        put("sequences", JSONArray().apply {
+            d.sequences.forEach { s ->
+                put(JSONObject().put("id", s.id).put("name", s.name).put("items", JSONArray().apply {
+                    s.items.forEach { i ->
+                        put(
+                            when (i) {
+                                is TimerItem -> JSONObject().put("type", "timer").put("timerId", i.timerId)
+                                is TimerSerieItem -> JSONObject().put("type", "timerSerie")
+                                    .put("timerId", i.timerId).put("times", i.times)
+                                is SerieItem -> JSONObject().put("type", "serie")
+                                    .put("sequenceId", i.sequenceId).put("times", i.times)
+                            }
+                        )
+                    }
+                }))
+            }
+        })
+    }.toString()
+
+    private fun parse(text: String): AppData {
+        val root = JSONObject(text)
+        val timers = root.getJSONArray("timers").let { a ->
+            (0 until a.length()).map {
+                val o = a.getJSONObject(it)
+                TimerDef(o.getString("id"), o.getString("name"), o.getLong("color"), o.getInt("seconds"))
+            }
+        }
+        val seqs = root.getJSONArray("sequences").let { a ->
+            (0 until a.length()).map {
+                val o = a.getJSONObject(it)
+                val items = o.getJSONArray("items").let { ia ->
+                    (0 until ia.length()).map { j ->
+                        val io = ia.getJSONObject(j)
+                        when (io.getString("type")) {
+                            "timer" -> TimerItem(io.getString("timerId"))
+                            "timerSerie" -> TimerSerieItem(io.getString("timerId"), io.getInt("times"))
+                            else -> SerieItem(io.getString("sequenceId"), io.getInt("times"))
+                        }
+                    }
+                }
+                WorkoutSequence(o.getString("id"), o.getString("name"), items)
+            }
+        }
+        val week = if (root.has("week")) {
+            val a = root.getJSONArray("week")
+            List(7) { i ->
+                if (i < a.length()) a.getJSONArray(i).let { x ->
+                    (0 until x.length()).map { j ->
+                        // older files stored a bare id string
+                        x.optJSONObject(j)?.let { WeekEntry(it.getString("seq"), it.optString("label", "")) }
+                            ?: WeekEntry(x.getString(j))
+                    }
+                }
+                else emptyList()
+            }
+        } else List(7) { emptyList() }
+        return AppData(timers, seqs, week)
+    }
+}

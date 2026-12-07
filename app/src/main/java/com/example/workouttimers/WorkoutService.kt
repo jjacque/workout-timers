@@ -1,0 +1,251 @@
+package com.example.workouttimers
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.media.AudioManager
+import android.media.ToneGenerator
+import android.os.Build
+import android.os.IBinder
+import android.os.PowerManager
+import android.os.SystemClock
+import android.os.VibrationEffect
+import android.os.Vibrator
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+
+/** Run state shared between [WorkoutService] (writer) and the UI (reader). Same process. */
+object RunState {
+    var steps by mutableStateOf<List<Step>>(emptyList())
+    var index by mutableIntStateOf(0)
+    var remainingMs by mutableLongStateOf(0L)
+    var paused by mutableStateOf(false)
+    var finished by mutableStateOf(false)
+    var active by mutableStateOf(false)
+
+    fun begin(newSteps: List<Step>) {
+        steps = newSteps
+        paused = false
+        finished = false
+        active = true
+        index = 0
+        remainingMs = newSteps.firstOrNull()?.seconds?.times(1000L) ?: 0L
+    }
+
+    fun goTo(i: Int) {
+        if (i > steps.lastIndex) {
+            finished = true
+            remainingMs = 0
+            return
+        }
+        finished = false
+        index = i.coerceAtLeast(0)
+        remainingMs = steps[index].seconds * 1000L
+    }
+}
+
+/** Foreground service: keeps the workout ticking (and beeping) with screen off or app in background. */
+class WorkoutService : Service() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private var job: Job? = null
+    private var tone: ToneGenerator? = null
+    private var wakeLock: PowerManager.WakeLock? = null
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_PAUSE -> RunState.paused = !RunState.paused
+            ACTION_NEXT -> RunState.goTo(RunState.index + 1)
+            ACTION_PREV -> RunState.goTo(RunState.index - 1)
+            ACTION_STOP -> {
+                stopRun()
+                return START_NOT_STICKY
+            }
+            else -> startRun()
+        }
+        if (RunState.active) notifyNow()
+        return START_NOT_STICKY
+    }
+
+    private fun startRun() {
+        if (RunState.steps.isEmpty()) {
+            stopRun()
+            return
+        }
+        createChannel()
+        val n = buildNotification()
+        if (Build.VERSION.SDK_INT >= 34) {
+            startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        } else {
+            startForeground(NOTIF_ID, n)
+        }
+        if (wakeLock == null) {
+            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "workouttimers:run").apply {
+                acquire(6 * 60 * 60 * 1000L)
+            }
+        }
+        if (tone == null) tone = ToneGenerator(AudioManager.STREAM_ALARM, 90)
+        job?.cancel()
+        job = scope.launch { loop() }
+    }
+
+    private suspend fun loop() {
+        val s = RunState
+        var last = SystemClock.elapsedRealtime()
+        var lastBeep = -1
+        var lastKey = ""
+        while (scope.isActive) {
+            delay(100)
+            val now = SystemClock.elapsedRealtime()
+            val dt = now - last
+            last = now
+            if (!s.paused && !s.finished) {
+                s.remainingMs -= dt
+                val sec = ((s.remainingMs + 999) / 1000).toInt()
+                if (sec > 3) lastBeep = -1
+                if (sec in 1..3 && sec != lastBeep) {
+                    lastBeep = sec
+                    tone?.startTone(ToneGenerator.TONE_PROP_BEEP, 100)
+                }
+                if (s.remainingMs <= 0) {
+                    tone?.startTone(ToneGenerator.TONE_PROP_BEEP2, 300)
+                    vibrate()
+                    lastBeep = -1
+                    s.goTo(s.index + 1)
+                    if (s.finished) {
+                        finishRun()
+                        return
+                    }
+                }
+            }
+            val key = "${s.index}|${(s.remainingMs + 999) / 1000}|${s.paused}"
+            if (key != lastKey) {
+                lastKey = key
+                notifyNow()
+            }
+        }
+    }
+
+    private fun vibrate() {
+        val v = getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+        v?.vibrate(VibrationEffect.createOneShot(250, VibrationEffect.DEFAULT_AMPLITUDE))
+    }
+
+    private fun finishRun() {
+        releaseLock()
+        stopForeground(STOP_FOREGROUND_DETACH)
+        notifyNow() // replaces the ongoing notification with a dismissible "Finished" one
+        stopSelf()
+    }
+
+    private fun stopRun() {
+        job?.cancel()
+        releaseLock()
+        RunState.active = false
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).cancel(NOTIF_ID)
+        stopSelf()
+    }
+
+    private fun releaseLock() {
+        wakeLock?.let { if (it.isHeld) it.release() }
+        wakeLock = null
+    }
+
+    override fun onDestroy() {
+        releaseLock()
+        tone?.release()
+        tone = null
+        scope.cancel()
+        super.onDestroy()
+    }
+
+    private fun createChannel() {
+        val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+        if (nm.getNotificationChannel(CHANNEL) == null) {
+            nm.createNotificationChannel(
+                NotificationChannel(CHANNEL, "Workout", NotificationManager.IMPORTANCE_LOW)
+            )
+        }
+    }
+
+    private fun notifyNow() {
+        (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).notify(NOTIF_ID, buildNotification())
+    }
+
+    private fun action(name: String, requestCode: Int): PendingIntent =
+        PendingIntent.getService(
+            this, requestCode,
+            Intent(this, WorkoutService::class.java).setAction(name),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+
+    @Suppress("DEPRECATION")
+    private fun buildNotification(): Notification {
+        val s = RunState
+        val open = packageManager.getLaunchIntentForPackage(packageName)?.let {
+            PendingIntent.getActivity(this, 0, it, PendingIntent.FLAG_IMMUTABLE)
+        }
+        val b = Notification.Builder(this, CHANNEL)
+            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+            .setContentIntent(open)
+            .setOnlyAlertOnce(true)
+            .setCategory(Notification.CATEGORY_WORKOUT)
+        if (s.finished) {
+            b.setContentTitle("Workout finished").setOngoing(false).setAutoCancel(true)
+        } else {
+            val step = s.steps.getOrNull(s.index)
+            val sec = ((s.remainingMs + 999) / 1000).toInt()
+            b.setContentTitle("${step?.name ?: ""}  ${fmt(sec)}${if (s.paused) " (paused)" else ""}")
+                .setContentText("Step ${s.index + 1}/${s.steps.size}" +
+                    (step?.context?.takeIf { it.isNotEmpty() }?.let { " · $it" } ?: ""))
+                .setOngoing(true)
+                .addAction(0, if (s.paused) "Resume" else "Pause", action(ACTION_PAUSE, 1))
+                .addAction(0, "Next", action(ACTION_NEXT, 2))
+                .addAction(0, "Stop", action(ACTION_STOP, 3))
+        }
+        return b.build()
+    }
+
+    companion object {
+        private const val CHANNEL = "workout"
+        private const val NOTIF_ID = 1
+        const val ACTION_PAUSE = "com.example.workouttimers.PAUSE"
+        const val ACTION_NEXT = "com.example.workouttimers.NEXT"
+        const val ACTION_PREV = "com.example.workouttimers.PREV"
+        const val ACTION_STOP = "com.example.workouttimers.STOP"
+
+        /** Begin (or restart) a run. Call from a visible activity. */
+        fun start(context: Context, steps: List<Step>) {
+            RunState.begin(steps)
+            context.startForegroundService(Intent(context, WorkoutService::class.java))
+        }
+
+        fun send(context: Context, action: String) {
+            context.startService(Intent(context, WorkoutService::class.java).setAction(action))
+        }
+
+        fun stop(context: Context) {
+            RunState.active = false
+            context.startService(Intent(context, WorkoutService::class.java).setAction(ACTION_STOP))
+        }
+    }
+}

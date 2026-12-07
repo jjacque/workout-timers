@@ -1,0 +1,391 @@
+package com.example.workouttimers
+
+import android.content.Intent
+import androidx.core.content.FileProvider
+import java.io.File
+import java.time.LocalDate
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun HomeScreen(
+    vm: AppViewModel,
+    onEditTimer: (TimerDef) -> Unit,
+    onEditSeq: (WorkoutSequence) -> Unit,
+    onRun: (List<Step>) -> Unit,
+) {
+    val context = LocalContext.current
+    var tab by rememberSaveable { mutableIntStateOf(0) } // 0 = Sequences, 1 = Timers
+    var pendingDelete by remember { mutableStateOf<Any?>(null) }
+    var pendingImport by remember { mutableStateOf<AppData?>(null) }
+    var topMenu by remember { mutableStateOf(false) }
+    var addToDay by remember { mutableStateOf<Int?>(null) }
+    var newLabel by remember { mutableStateOf("") }
+    var editEntry by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    var editLabel by remember { mutableStateOf("") }
+    val today = remember { LocalDate.now().dayOfWeek.value - 1 }
+    val data = vm.data
+
+    fun toast(msg: String) = Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/yaml")
+    ) { uri ->
+        if (uri != null) runCatching {
+            context.contentResolver.openOutputStream(uri)!!.use { it.write(Yaml.export(vm.data).toByteArray()) }
+            toast("Exported")
+        }.onFailure { toast("Export failed: ${it.message}") }
+    }
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) runCatching {
+            val text = context.contentResolver.openInputStream(uri)!!.bufferedReader().use { it.readText() }
+            pendingImport = Yaml.parseExport(text)
+        }.onFailure { toast("Import failed: ${it.message}") }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Workout Timers") },
+                actions = {
+                    Box {
+                        IconButton(onClick = { topMenu = true }) {
+                            Icon(Icons.Default.MoreVert, contentDescription = "Menu")
+                        }
+                        DropdownMenu(expanded = topMenu, onDismissRequest = { topMenu = false }) {
+                            DropdownMenuItem(text = { Text("Export to file (YAML)") }, onClick = {
+                                topMenu = false
+                                exportLauncher.launch("workout-timers.yaml")
+                            })
+                            DropdownMenuItem(text = { Text("Import from file") }, onClick = {
+                                topMenu = false
+                                importLauncher.launch(arrayOf("*/*"))
+                            })
+                            DropdownMenuItem(text = { Text("Share") }, onClick = {
+                                topMenu = false
+                                runCatching {
+                                    val dir = File(context.cacheDir, "shared").apply { mkdirs() }
+                                    val file = File(dir, "workout-timers.yaml")
+                                    file.writeText(Yaml.export(vm.data))
+                                    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                                    val send = Intent(Intent.ACTION_SEND).apply {
+                                        type = "application/yaml"
+                                        putExtra(Intent.EXTRA_SUBJECT, "Workout Timers")
+                                        putExtra(Intent.EXTRA_STREAM, uri)
+                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    }
+                                    context.startActivity(Intent.createChooser(send, "Share workouts"))
+                                }.onFailure { toast("Share failed: ${it.message}") }
+                            })
+                        }
+                    }
+                },
+            )
+        },
+        floatingActionButton = {
+            if (tab != 2) FloatingActionButton(onClick = {
+                if (tab == 1) onEditTimer(TimerDef(name = "", color = Palette[5], seconds = 30))
+                else onEditSeq(WorkoutSequence(name = "Sequence ${data.sequences.size + 1}"))
+            }) { Icon(Icons.Default.Add, contentDescription = "Add") }
+        },
+    ) { pad ->
+        Column(Modifier.padding(pad)) {
+            TabRow(selectedTabIndex = tab) {
+                Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Sequences") })
+                Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Timers") })
+                Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text("Week") })
+            }
+            LazyColumn(
+                Modifier.padding(horizontal = 16.dp),
+                contentPadding = PaddingValues(top = 12.dp, bottom = 88.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (tab == 1) {
+                    items(data.timers, key = { it.id }) { t ->
+                        Card(
+                            Modifier.fillMaxWidth().clickable { onEditTimer(t) },
+                            colors = CardDefaults.cardColors(containerColor = Color(t.color), contentColor = onColor(t.color)),
+                        ) {
+                            Row(
+                                Modifier.padding(start = 16.dp, top = 4.dp, bottom = 4.dp, end = 4.dp).fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(t.name, fontSize = 18.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                                Text(fmt(t.seconds), fontSize = 18.sp)
+                                ItemMenu(
+                                    onEdit = { onEditTimer(t) },
+                                    onDuplicate = { vm.duplicateTimer(t.id) },
+                                    onDelete = { pendingDelete = t },
+                                )
+                            }
+                        }
+                    }
+                } else if (tab == 2) {
+                    items(7) { day ->
+                        val entries = data.week.getOrElse(day) { emptyList() }
+                        val dayFlat = entries.flatMap { data.flatten(it.sequenceId) }
+                        val isToday = day == today
+                        Card(
+                            Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(
+                                containerColor = if (isToday) MaterialTheme.colorScheme.primaryContainer
+                                else MaterialTheme.colorScheme.surfaceVariant,
+                            ),
+                        ) {
+                            Column(Modifier.padding(start = 16.dp, top = 4.dp, bottom = 8.dp, end = 4.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(
+                                            DayNames[day] + if (isToday) "  ·  today" else "",
+                                            fontSize = 18.sp, fontWeight = FontWeight.Medium,
+                                        )
+                                        if (entries.isNotEmpty()) Text(
+                                            "${dayFlat.size} steps · ${fmt(dayFlat.sumOf { it.seconds })}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                        )
+                                    }
+                                    IconButton(onClick = { addToDay = day; newLabel = "" }) {
+                                        Icon(Icons.Default.Add, contentDescription = "Add sequence")
+                                    }
+                                }
+                                entries.forEachIndexed { idx, entry ->
+                                    val s = data.sequence(entry.sequenceId)
+                                    val steps = data.flatten(entry.sequenceId)
+                                    Row(
+                                        Modifier.fillMaxWidth().clickable {
+                                            editEntry = day to idx
+                                            editLabel = entry.label
+                                        },
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            buildAnnotatedString {
+                                                if (entry.label.isNotBlank()) {
+                                                    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(entry.label) }
+                                                    append("  ·  ")
+                                                }
+                                                append(s?.name ?: "(deleted)")
+                                            },
+                                            fontSize = 16.sp, modifier = Modifier.weight(1f),
+                                        )
+                                        Text(fmt(steps.sumOf { it.seconds }), style = MaterialTheme.typography.bodySmall)
+                                        IconButton(onClick = { onRun(steps) }, enabled = steps.isNotEmpty()) {
+                                            Icon(Icons.Default.PlayArrow, contentDescription = "Start")
+                                        }
+                                        IconButton(onClick = { vm.removeFromDay(day, idx) }) {
+                                            Icon(Icons.Default.Close, contentDescription = "Remove from day")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    items(data.sequences, key = { it.id }) { s ->
+                        val steps = data.flatten(s.id)
+                        Card(Modifier.fillMaxWidth().clickable { onEditSeq(s) }) {
+                            Row(
+                                Modifier.padding(start = 16.dp, top = 4.dp, bottom = 4.dp, end = 4.dp).fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(s.name, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+                                    Text(
+                                        "${steps.size} steps · ${fmt(steps.sumOf { it.seconds })}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                    )
+                                }
+                                IconButton(onClick = { onRun(steps) }, enabled = steps.isNotEmpty()) {
+                                    Icon(Icons.Default.PlayArrow, contentDescription = "Start")
+                                }
+                                ItemMenu(
+                                    onEdit = { onEditSeq(s) },
+                                    onDuplicate = { vm.duplicateSequence(s.id) },
+                                    onDelete = { pendingDelete = s },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    addToDay?.let { day ->
+        AlertDialog(
+            onDismissRequest = { addToDay = null },
+            title = { Text("Add to ${DayNames[day]}") },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = newLabel, onValueChange = { newLabel = it },
+                        label = { Text("Label (optional)") },
+                        placeholder = { Text("Morning, 10AM, Evening…") },
+                        singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text("Pick a sequence:", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 12.dp))
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        if (data.sequences.isEmpty()) Text("No sequences yet. Create one on the Sequences tab.")
+                        data.sequences.forEach { s ->
+                            Text(
+                                s.name, fontSize = 16.sp,
+                                modifier = Modifier.fillMaxWidth()
+                                    .clickable { vm.addToDay(day, s.id, newLabel.trim()); addToDay = null }
+                                    .padding(vertical = 12.dp),
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { addToDay = null }) { Text("Cancel") } },
+        )
+    }
+
+    editEntry?.let { (day, idx) ->
+        val entry = data.week.getOrNull(day)?.getOrNull(idx)
+        val seq = entry?.let { data.sequence(it.sequenceId) }
+        if (entry != null) AlertDialog(
+            onDismissRequest = { editEntry = null },
+            title = { Text("${DayNames[day]} · ${seq?.name ?: "(deleted)"}") },
+            text = {
+                OutlinedTextField(
+                    value = editLabel, onValueChange = { editLabel = it },
+                    label = { Text("Label") },
+                    placeholder = { Text("Morning, 10AM, Evening…") },
+                    singleLine = true, modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { vm.setLabel(day, idx, editLabel.trim()); editEntry = null }) { Text("Save") }
+            },
+            dismissButton = {
+                Row {
+                    if (seq != null) TextButton(onClick = { editEntry = null; onEditSeq(seq) }) { Text("Open sequence") }
+                    TextButton(onClick = { editEntry = null }) { Text("Cancel") }
+                }
+            },
+        )
+    }
+
+    pendingDelete?.let { target ->
+        val (kind, name) = when (target) {
+            is TimerDef -> "timer" to target.name
+            is WorkoutSequence -> "sequence" to target.name
+            else -> "" to ""
+        }
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text("Delete $kind \"$name\"?") },
+            text = {
+                Text(
+                    if (target is TimerDef) "It is also removed from every sequence that uses it."
+                    else "It is also removed from every serie that uses it."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    when (target) {
+                        is TimerDef -> vm.deleteTimer(target.id)
+                        is WorkoutSequence -> vm.deleteSequence(target.id)
+                    }
+                    pendingDelete = null
+                }) { Text("Delete") }
+            },
+            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("Cancel") } },
+        )
+    }
+
+    pendingImport?.let { imp ->
+        AlertDialog(
+            onDismissRequest = { pendingImport = null },
+            title = { Text("Import") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Found ${imp.timers.size} timers and ${imp.sequences.size} sequences.")
+                    Button(
+                        onClick = { vm.importData(imp, replace = false); pendingImport = null },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("Add to existing") }
+                    OutlinedButton(
+                        onClick = { vm.importData(imp, replace = true); pendingImport = null },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("Replace everything") }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { pendingImport = null }) { Text("Cancel") } },
+        )
+    }
+}
+
+/** Small ⋮ drop-down: Edit, Duplicate, Delete. */
+@Composable
+private fun ItemMenu(onEdit: () -> Unit, onDuplicate: () -> Unit, onDelete: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) { Icon(Icons.Default.MoreVert, contentDescription = "More") }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(text = { Text("Edit") }, onClick = { open = false; onEdit() })
+            DropdownMenuItem(text = { Text("Duplicate") }, onClick = { open = false; onDuplicate() })
+            DropdownMenuItem(text = { Text("Delete") }, onClick = { open = false; onDelete() })
+        }
+    }
+}

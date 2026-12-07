@@ -1,0 +1,112 @@
+package com.example.workouttimers
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+/** Pure view over [RunState]; all ticking, sound and notification live in [WorkoutService]. */
+@Composable
+fun RunScreen(onExit: () -> Unit) {
+    val context = LocalContext.current
+    val view = LocalView.current
+    val s = RunState
+
+    if (s.steps.isEmpty()) {
+        LaunchedEffect(Unit) { onExit() }
+        return
+    }
+
+    DisposableEffect(Unit) {
+        view.keepScreenOn = true
+        onDispose { view.keepScreenOn = false }
+    }
+    fun exit() {
+        WorkoutService.stop(context)
+        onExit()
+    }
+    BackHandler { exit() }
+
+    val steps = s.steps
+    val step = steps[s.index.coerceIn(0, steps.lastIndex)]
+    val finished = s.finished
+    val bg = if (finished) Color(0xFF263238) else Color(step.color)
+    val fg = if (finished) Color.White else onColor(step.color)
+    val buttonColors = ButtonDefaults.buttonColors(containerColor = fg.copy(alpha = 0.18f), contentColor = fg)
+
+    Column(
+        Modifier.fillMaxSize().background(bg).safeDrawingPadding().padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                if (finished) "Finished" else "Step ${s.index + 1} / ${steps.size}",
+                color = fg, fontSize = 18.sp,
+            )
+            if (!finished && step.context.isNotEmpty()) {
+                Text(step.context, color = fg.copy(alpha = 0.8f), fontSize = 16.sp, textAlign = TextAlign.Center)
+            }
+        }
+
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            if (finished) {
+                Text("Done!", color = fg, fontSize = 56.sp, fontWeight = FontWeight.Bold)
+            } else {
+                Text(step.name, color = fg, fontSize = 40.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                Text(fmt(((s.remainingMs + 999) / 1000).toInt()), color = fg, fontSize = 96.sp, fontWeight = FontWeight.Light)
+                steps.getOrNull(s.index + 1)?.let {
+                    Text("Next: ${it.name} (${fmt(it.seconds)})", color = fg.copy(alpha = 0.8f), fontSize = 16.sp)
+                }
+            }
+        }
+
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (finished) {
+                Button(
+                    onClick = { WorkoutService.start(context, steps) },
+                    colors = buttonColors, modifier = Modifier.weight(1f),
+                ) { Text("Restart", fontSize = 18.sp) }
+                Button(onClick = ::exit, colors = buttonColors, modifier = Modifier.weight(1f)) {
+                    Text("Close", fontSize = 18.sp)
+                }
+            } else {
+                Button(
+                    onClick = { WorkoutService.send(context, WorkoutService.ACTION_PREV) },
+                    colors = buttonColors, modifier = Modifier.weight(1f),
+                ) { Text("⏮", fontSize = 22.sp) }
+                Button(
+                    onClick = { WorkoutService.send(context, WorkoutService.ACTION_PAUSE) },
+                    colors = buttonColors, modifier = Modifier.weight(1f),
+                ) { Text(if (s.paused) "▶" else "⏸", fontSize = 22.sp) }
+                Button(
+                    onClick = { WorkoutService.send(context, WorkoutService.ACTION_NEXT) },
+                    colors = buttonColors, modifier = Modifier.weight(1f),
+                ) { Text("⏭", fontSize = 22.sp) }
+                Button(onClick = ::exit, colors = buttonColors, modifier = Modifier.weight(1f)) {
+                    Text("✕", fontSize = 22.sp)
+                }
+            }
+        }
+    }
+}

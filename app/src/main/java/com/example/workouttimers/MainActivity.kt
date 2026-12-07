@@ -1,0 +1,72 @@
+package com.example.workouttimers
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.viewmodel.compose.viewModel
+
+sealed interface Screen {
+    data object Home : Screen
+    data class EditSeq(val draft: WorkoutSequence) : Screen
+    data class EditTimer(val draft: TimerDef) : Screen
+    data object Run : Screen
+}
+
+class MainActivity : ComponentActivity() {
+    private val notifPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        setContent {
+            MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
+                App()
+            }
+        }
+    }
+}
+
+@Composable
+fun App(vm: AppViewModel = viewModel()) {
+    val context = LocalContext.current
+    // Reopening the app (e.g. from the notification) while a run is active returns to it.
+    var screen by remember { mutableStateOf<Screen>(if (RunState.active) Screen.Run else Screen.Home) }
+    fun run(steps: List<Step>) {
+        if (steps.isEmpty()) return
+        WorkoutService.start(context, steps)
+        screen = Screen.Run
+    }
+    when (val s = screen) {
+        Screen.Home -> HomeScreen(
+            vm,
+            onEditTimer = { screen = Screen.EditTimer(it) },
+            onEditSeq = { screen = Screen.EditSeq(it) },
+            onRun = ::run,
+        )
+        is Screen.EditTimer -> TimerEditor(vm, s.draft, onClose = { screen = Screen.Home })
+        is Screen.EditSeq -> SequenceEditor(vm, s.draft, onClose = { screen = Screen.Home }, onRun = ::run)
+        Screen.Run -> RunScreen(onExit = { screen = Screen.Home })
+    }
+}
