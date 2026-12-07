@@ -64,8 +64,8 @@ and build:
 ```
 
 Without `keystore.properties` the same command produces `app-release-unsigned.apk`, which cannot
-be installed. Note: the application id is still `com.example.workouttimers`; change it in
-`app/build.gradle.kts` before publishing to a store (Google Play rejects `com.example.*`).
+be installed. The application id is `info.jerli.workouttimers` (the Kotlin package stays
+`com.example.workouttimers`).
 
 ## Xiaomi HyperOS note
 
