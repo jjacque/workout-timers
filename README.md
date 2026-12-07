@@ -70,6 +70,19 @@ Without `keystore.properties` the same command produces an unsigned `info.jerli.
 be installed. The application id is `info.jerli.workouttimers` (the Kotlin package stays
 `com.example.workouttimers`).
 
+### Versioning
+
+`versionName` and `versionCode` come from git tags named `vMAJOR.MINOR.PATCH`. To release:
+
+```bash
+git tag v1.2.3 && git push origin v1.2.3
+./gradlew assembleRelease
+```
+
+`v1.2.3` gives versionName `1.2.3` and versionCode `10203` (`MAJOR*10000 + MINOR*100 + PATCH`, so
+minor and patch must stay below 100). Builds after the tag get a name like `1.2.3-4-gabc1234`.
+Without git or tags the build falls back to `0.0.0-<hash>` / `1`.
+
 ## Xiaomi HyperOS note
 
 HyperOS kills background apps aggressively. For reliable screen-off timing: Settings > Apps >
