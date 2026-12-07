@@ -168,7 +168,7 @@ object Yaml {
 object MiniYaml {
     fun parse(src: String): Any? {
         val lines = ArrayList<Pair<Int, String>>()
-        for (raw in src.replace("\t", "  ").removePrefix("﻿").lines()) {
+        for (raw in src.replace("\t", "  ").removePrefix("\uFEFF").lines()) {
             val text = stripComment(raw).trimEnd()
             if (text.isBlank() || text.trim() == "---") continue
             lines += (text.length - text.trimStart().length) to text.trim()
