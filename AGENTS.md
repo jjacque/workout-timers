@@ -8,7 +8,7 @@ Guidance for AI coding agents (and humans) working on this repo. See also
 Small Android app (Kotlin, Jetpack Compose, Material 3) for workout timers: build **timers**,
 group them into **sequences**, repeat things as **series**, run them with sound/vibration in a
 foreground service, plan sequences per weekday, and export/import/share everything as YAML.
-Package `com.example.workouttimers`, min SDK 26, compile/target SDK 36, license GPL-3.0-or-later.
+Package `com.example.workouttimers`, application id `info.jerli.workouttimers`, min SDK 26, compile/target SDK 36, license GPL-3.0-or-later.
 
 ## Build, test, lint
 
@@ -19,7 +19,7 @@ JDK 17 is required (the machine default may be Java 8). The Android SDK path goe
 export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
 ./gradlew lintDebug testDebugUnitTest assembleDebug   # same as CI
 adb install -r app/build/outputs/apk/debug/app-debug.apk
-adb shell am start -n com.example.workouttimers/.MainActivity
+adb shell am start -n info.jerli.workouttimers/com.example.workouttimers.MainActivity
 ```
 
 Android lint **errors** fail the build; warnings do not. Unit tests live in `app/src/test`
