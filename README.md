@@ -38,6 +38,35 @@ sequences:
 
 Data stored as JSON in the app's private storage. A sample workout is seeded on first launch.
 
+## Release build
+
+The release build is minified and resource-shrunk with R8. To get a **signed** APK, create a
+keystore once (keep it and its passwords safe: losing it means you can never update the installed app):
+
+```bash
+keytool -genkeypair -v -keystore ~/workout-timers-release.jks -alias release \
+  -keyalg RSA -keysize 4096 -validity 10000
+```
+
+Then create `keystore.properties` at the repo root (git-ignored, never commit it):
+
+```properties
+storeFile=/home/you/workout-timers-release.jks
+storePassword=...
+keyAlias=release
+keyPassword=...
+```
+
+and build:
+
+```bash
+./gradlew assembleRelease   # -> app/build/outputs/apk/release/app-release.apk
+```
+
+Without `keystore.properties` the same command produces `app-release-unsigned.apk`, which cannot
+be installed. Note: the application id is still `com.example.workouttimers`; change it in
+`app/build.gradle.kts` before publishing to a store (Google Play rejects `com.example.*`).
+
 ## Xiaomi HyperOS note
 
 HyperOS kills background apps aggressively. For reliable screen-off timing: Settings > Apps >
