@@ -4,3 +4,8 @@ local.properties
 .idea/
 *.iml
 .DS_Store
+
+# Release signing
+keystore.properties
+*.jks
+*.keystore
