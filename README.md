@@ -2,6 +2,14 @@
 
 Android app (Kotlin, Jetpack Compose, min SDK 26).
 
+<p align="center">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="18%" alt="Sequences">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="18%" alt="Sequence editor">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="18%" alt="Running a workout">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" width="18%" alt="Timers">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/5.png" width="18%" alt="Week plan">
+</p>
+
 - **Timer**: name, background color, duration (min:sec).
 - **Sequence**: ordered list of timers and series.
 - **Serie**: a sequence repeated N times (can be nested; loops are blocked).
