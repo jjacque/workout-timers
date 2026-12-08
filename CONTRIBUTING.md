@@ -36,6 +36,13 @@ crashes, include the output of `adb logcat -d | grep -i workouttimers` if you ca
   surrounding code does.
 - No new dependencies without discussing them first; the app is intentionally small.
 
+## AI-assisted contributions
+
+This project is itself developed with AI assistance (see the README). AI-assisted pull requests are
+welcome under the same rules as any other: you are responsible for what you submit, it must build
+and pass the tests, and it must be licensed GPL-3.0-or-later. Please mention it in the PR, and keep
+the `Co-Authored-By` trailer on commits an agent wrote.
+
 ## License
 
 By contributing you agree that your contributions are licensed under the project's

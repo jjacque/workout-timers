@@ -107,6 +107,13 @@ gradle wrapper --gradle-version 9.9.3
 ./gradlew assembleDebug
 ```
 
+## AI assistance
+
+This app was developed with AI assistance. Most of the code, tests, build and CI configuration, and
+documentation were written with [Claude Code](https://claude.com/claude-code) (Anthropic's coding
+agent), working from the maintainer's instructions. The maintainer directs the design and reviews
+every change before it is merged. Commits written by the agent carry a `Co-Authored-By` trailer.
+
 ## License
 
 Copyright (C) 2026 Jeremy Jacque
