@@ -1,7 +1,10 @@
 name: Release
 
-# Builds the signed production APK when a version tag (vMAJOR.MINOR.PATCH) is pushed and
-# uploads it as a workflow artifact.
+# Builds the signed production APK when a version tag (vMAJOR.MINOR.PATCH) is pushed, attaches
+# it to a GitHub Release for that tag (direct APK download, no zip) and also keeps it as a
+# workflow artifact.
+#   https://github.com/<owner>/<repo>/releases/download/<tag>/info.jerli.workouttimers.apk
+#   https://github.com/<owner>/<repo>/releases/latest/download/info.jerli.workouttimers.apk
 #
 # Signing secrets (Settings > Secrets and variables > Actions):
 #   KEYSTORE_BASE64  base64 of the .jks file (base64 -w0 workout-timers-release.jks)
@@ -22,6 +25,8 @@ jobs:
     # Same manual gate as CI: the maintainer approves before the job (and its secrets) run.
     environment: ci
     timeout-minutes: 30
+    permissions:
+      contents: write # create the GitHub Release and upload the APK
     steps:
       - uses: actions/checkout@v4
         with:
@@ -69,3 +74,15 @@ jobs:
           name: info.jerli.workouttimers-${{ github.ref_name }}
           path: app/build/outputs/apk/release/info.jerli.workouttimers.apk
           if-no-files-found: error
+
+      - name: Attach APK to the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          APK=app/build/outputs/apk/release/info.jerli.workouttimers.apk
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --clobber
+          else
+            gh release create "$TAG" "$APK" --title "$TAG" --generate-notes --verify-tag
+          fi
