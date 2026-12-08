@@ -60,6 +60,9 @@ Android lint **errors** fail the build; warnings do not. Unit tests live in `app
 - The run lives in `WorkoutService`, not in Compose state, so it survives the screen turning off.
   The UI only reads `RunState` and sends intents.
 - Tab order is Sequences, Timers, Week (chosen by the maintainer); keep it.
+- GitHub Actions in `.github/workflows` are pinned to full commit SHAs with a same-line version comment
+  (`uses: actions/checkout@<sha> # v7.0.1`). Keep that format for new actions; Dependabot then updates
+  both the SHA and the comment.
 - Target device is a Xiaomi on HyperOS, which kills background apps aggressively; see the README note.
 
 ## Git workflow
