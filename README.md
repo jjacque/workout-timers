@@ -95,7 +95,7 @@ Open this folder in Android Studio (Koala or newer) and Run. Or from CLI with an
 installed (JDK 17+):
 
 ```bash
-gradle wrapper --gradle-version 8.11.1
+gradle wrapper --gradle-version 9.9.3
 ./gradlew assembleDebug
 ```
 
