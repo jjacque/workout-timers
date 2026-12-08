@@ -36,6 +36,11 @@ jobs:
           java-version: 17
 
       - uses: gradle/actions/setup-gradle@v6
+        with:
+          # By default only the default branch saves the Gradle cache, but this workflow never
+          # runs on main (pull requests only), so let PR runs save it: later pushes to the same
+          # PR then restore dependencies instead of downloading them again.
+          cache-read-only: false
 
       - name: Android lint, unit tests, debug APK
         run: ./gradlew lintDebug testDebugUnitTest assembleDebug --stacktrace
