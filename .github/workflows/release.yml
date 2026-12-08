@@ -3,10 +3,10 @@ name: Release
 # Builds the signed production APK when a version tag (vMAJOR.MINOR.PATCH) is pushed and
 # uploads it as a workflow artifact.
 #
-# Signing secrets (Settings > Secrets and variables > Actions, on the 'ci' environment):
-#   ANDROID_KEYSTORE_BASE64    base64 of the .jks file (base64 -w0 workout-timers-release.jks)
-#   ANDROID_KEYSTORE_PASSWORD  keystore password (also used as key password: PKCS12 keystore)
-#   ANDROID_KEY_ALIAS          key alias (release)
+# Signing secrets (Settings > Secrets and variables > Actions):
+#   KEYSTORE_BASE64  base64 of the .jks file (base64 -w0 workout-timers-release.jks)
+#   STORE_PASSWORD   keystore password (also used as key password: PKCS12 keystore)
+# The key alias is `release` (set in the job env below).
 on:
   push:
     tags:
@@ -36,11 +36,11 @@ jobs:
 
       - name: Set up signing
         env:
-          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_ALIAS: release
         run: |
-          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ]; then
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
             echo "::error::Missing signing secrets (see the comment at the top of release.yml)"
             exit 1
           fi
