@@ -9,7 +9,7 @@ crashes, include the output of `adb logcat -d | grep -i workouttimers` if you ca
 
 ## Development setup
 
-- JDK 17, Android SDK platform 36 and build-tools 36 (Android Studio sets this up for you).
+- JDK 17, Android SDK platform 37.1 and build-tools 36 (Android Studio sets this up for you).
 - Build and run all checks:
 
   ```bash

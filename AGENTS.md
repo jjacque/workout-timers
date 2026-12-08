@@ -8,7 +8,7 @@ Guidance for AI coding agents (and humans) working on this repo. See also
 Small Android app (Kotlin, Jetpack Compose, Material 3) for workout timers: build **timers**,
 group them into **sequences**, repeat things as **series**, run them with sound/vibration in a
 foreground service, plan sequences per weekday, and export/import/share everything as YAML.
-Package `com.example.workouttimers`, application id `info.jerli.workouttimers`, min SDK 26, compile/target SDK 36, license GPL-3.0-or-later.
+Package `com.example.workouttimers`, application id `info.jerli.workouttimers`, min SDK 26, compileSdk 37.1, targetSdk 36, license GPL-3.0-or-later.
 
 ## Build, test, lint
 
