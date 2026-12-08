@@ -1,0 +1,12 @@
+Build your own workout timers, group them into sequences, repeat them as series and run them with beeps and vibration, even with the screen off.
+
+<ul>
+<li>Timers: name, color and duration</li>
+<li>Sequences: ordered lists of timers and repeated series (nesting supported, loops blocked)</li>
+<li>Full-screen colored countdown with previous, pause, next and quit controls</li>
+<li>Runs in a foreground service, so it keeps going with the screen off or the app in the background</li>
+<li>Week tab: plan sequences for each day, with optional labels</li>
+<li>Export, import and share everything as a YAML file</li>
+</ul>
+
+No ads, no tracking, no network access. Everything stays on your device.
