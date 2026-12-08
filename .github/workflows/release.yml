@@ -1,0 +1,71 @@
+name: Release
+
+# Builds the signed production APK when a version tag (vMAJOR.MINOR.PATCH) is pushed and
+# uploads it as a workflow artifact.
+#
+# Signing secrets (Settings > Secrets and variables > Actions, on the 'ci' environment):
+#   ANDROID_KEYSTORE_BASE64    base64 of the .jks file (base64 -w0 workout-timers-release.jks)
+#   ANDROID_KEYSTORE_PASSWORD  keystore password (also used as key password: PKCS12 keystore)
+#   ANDROID_KEY_ALIAS          key alias (release)
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Build signed release APK
+    runs-on: ubuntu-latest
+    # Same manual gate as CI: the maintainer approves before the job (and its secrets) run.
+    environment: ci
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # full history and tags: versionName/versionCode come from git tags
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Set up signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ]; then
+            echo "::error::Missing signing secrets (see the comment at the top of release.yml)"
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          {
+            echo "storeFile=$RUNNER_TEMP/release.jks"
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEYSTORE_PASSWORD"
+          } > keystore.properties
+
+      - name: Unit tests and signed release APK
+        run: ./gradlew testDebugUnitTest assembleRelease --stacktrace
+
+      - name: Verify signature
+        run: |
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs app/build/outputs/apk/release/info.jerli.workouttimers.apk
+
+      - name: Remove signing material
+        if: always()
+        run: rm -f keystore.properties "$RUNNER_TEMP/release.jks"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: info.jerli.workouttimers-${{ github.ref_name }}
+          path: app/build/outputs/apk/release/info.jerli.workouttimers.apk
+          if-no-files-found: error
