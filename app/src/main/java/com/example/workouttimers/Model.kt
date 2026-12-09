@@ -57,6 +57,9 @@ class Flattened(val steps: List<Step>, val capped: Boolean)
 /** Expand a sequence into the flat ordered list of steps (series unrolled), at most [MAX_STEPS]. */
 fun AppData.flatten(seqId: String): List<Step> = flattenCapped(seqId).steps
 
+/** Safety valve on loop iterations of one expansion, so series that add no steps cannot spin for long. */
+const val MAX_WORK = 200_000
+
 /** Deepest nesting of series followed when expanding; deeper is cut and reported as capped. */
 const val MAX_DEPTH = 100
 
@@ -81,7 +84,9 @@ fun AppData.flattenCapped(seqId: String): Flattened {
         stack.addLast(Frame(seq, ctx))
     }
     sequence(seqId)?.let { push(it, emptyList()) }
+    var work = 0 // loop iterations, also those that add nothing (empty or cyclic series)
     while (stack.isNotEmpty() && !capped) {
+        if (++work > MAX_WORK) { capped = true; break }
         val f = stack.last()
         if (f.item >= f.seq.items.size) {
             stack.removeLast()
@@ -104,7 +109,7 @@ fun AppData.flattenCapped(seqId: String): Flattened {
             }
             is SerieItem -> {
                 val sub = sequence(item.sequenceId)
-                if (sub == null || f.rep > item.times) {
+                if (sub == null || sub.id in onPath || f.rep > item.times) { // missing, cyclic, or done
                     f.item++; f.rep = 1
                 } else {
                     val r = f.rep++

@@ -83,8 +83,8 @@ class Store(context: Context) {
                         val io = ia.getJSONObject(j)
                         when (io.getString("type")) {
                             "timer" -> TimerItem(io.getString("timerId"))
-                            "timerSerie" -> TimerSerieItem(io.getString("timerId"), io.getInt("times"))
-                            else -> SerieItem(io.getString("sequenceId"), io.getInt("times"))
+                            "timerSerie" -> TimerSerieItem(io.getString("timerId"), io.getInt("times").coerceIn(1, 99))
+                            else -> SerieItem(io.getString("sequenceId"), io.getInt("times").coerceIn(1, 99))
                         }
                     }
                 }

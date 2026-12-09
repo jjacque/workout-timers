@@ -99,4 +99,27 @@ class ModelTest {
         assertFalse(d.eligibleSeries(seqs.last().id).any { it.id == seqs[0].id })
         assertTrue(d.eligibleSeries(seqs[0].id).any { it.id == seqs.last().id })
     }
+
+    @Test
+    fun selfReferencingSerieWithHugeCountIsSkippedFast() {
+        val t = TimerDef(name = "T", color = Palette[0], seconds = 1)
+        val loop = WorkoutSequence(id = "l", name = "L", items = listOf(SerieItem("l", Int.MAX_VALUE), TimerItem(t.id)))
+        val d = AppData(listOf(t), listOf(loop))
+        val start = System.nanoTime()
+        val res = d.flattenCapped("l")
+        assertEquals(1, res.steps.size) // the cyclic item is skipped, the timer still plays
+        assertFalse(res.capped)
+        assertTrue((System.nanoTime() - start) / 1_000_000 < 1000)
+    }
+
+    @Test
+    fun hugeCountOfAnEmptySequenceIsBounded() {
+        val empty = WorkoutSequence(id = "e", name = "E")
+        val outer = WorkoutSequence(id = "o", name = "O", items = listOf(SerieItem("e", Int.MAX_VALUE)))
+        val d = AppData(emptyList(), listOf(empty, outer))
+        val start = System.nanoTime()
+        val res = d.flattenCapped("o")
+        assertTrue(res.capped) // work budget hit
+        assertTrue((System.nanoTime() - start) / 1_000_000 < 2000)
+    }
 }
