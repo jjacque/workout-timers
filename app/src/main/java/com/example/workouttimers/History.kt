@@ -93,11 +93,14 @@ object History {
         save(context)
     }
 
+    /** Best effort: a full disk must not break a run. The in-memory list is still updated. */
     private fun save(context: Context) {
-        val dir = context.filesDir
-        val tmp = File(dir, "$FILE.tmp")
-        tmp.writeText(toJson(entries))
-        tmp.renameTo(File(dir, FILE))
+        runCatching {
+            val dir = context.filesDir
+            val tmp = File(dir, "$FILE.tmp")
+            tmp.writeText(toJson(entries))
+            tmp.renameTo(File(dir, FILE))
+        }
     }
 
     internal fun toJson(list: List<HistoryEntry>): String = JSONArray().apply {

@@ -48,6 +48,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -82,10 +84,16 @@ fun HomeScreen(
     var newLabel by remember { mutableStateOf("") }
     var editEntry by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var editLabel by remember { mutableStateOf("") }
-    val today = remember { LocalDate.now().dayOfWeek.value - 1 }
+    var todayDate by remember { mutableStateOf(LocalDate.now()) }
+    val today = todayDate.dayOfWeek.value - 1
+    // Keep "today" right if the app stays open across midnight.
+    LaunchedEffect(todayDate) {
+        val next = todayDate.plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        delay((next - System.currentTimeMillis()).coerceAtLeast(1000L) + 500L)
+        todayDate = LocalDate.now()
+    }
     val data = vm.data
     val history = History.entries
-    val todayDate = remember { LocalDate.now() }
     val doneDays = remember(history) { history.days() }
     var showHistory by remember { mutableStateOf(false) }
 
