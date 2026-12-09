@@ -1,4 +1,4 @@
-package com.example.workouttimers
+package info.jerli.workouttimers
 
 import org.junit.Assert.assertEquals
 import org.junit.Test

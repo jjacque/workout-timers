@@ -1,4 +1,4 @@
-package com.example.workouttimers
+package info.jerli.workouttimers
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
