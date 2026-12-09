@@ -3,14 +3,18 @@ package info.jerli.workouttimers
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -81,7 +85,10 @@ fun RunScreen(onExit: () -> Unit) {
                 )
                 Text(fmt(((s.remainingMs + 999) / 1000).toInt()), color = fg, fontSize = 96.sp, fontWeight = FontWeight.Light)
                 steps.getOrNull(s.index + 1)?.let {
-                    Text("Next: ${it.name} (${fmt(it.seconds)})", color = fg.copy(alpha = 0.8f), fontSize = 16.sp)
+                    Text(
+                        "Next: ${it.name} (${fmt(it.seconds)})", color = fg.copy(alpha = 0.8f),
+                        fontSize = 16.sp, textAlign = TextAlign.Center,
+                    )
                 }
             }
         }
@@ -104,7 +111,9 @@ fun RunScreen(onExit: () -> Unit) {
                     onClick = { WorkoutService.send(context, WorkoutService.ACTION_PAUSE) },
                     colors = buttonColors,
                     modifier = Modifier.weight(1f).semantics { contentDescription = if (s.paused) "Resume" else "Pause" },
-                ) { Text(if (s.paused) "▶\uFE0E" else "⏸\uFE0E", fontSize = 22.sp) }
+                ) {
+                    if (s.paused) Text("▶\uFE0E", fontSize = 22.sp) else PauseIcon()
+                }
                 Button(
                     onClick = { WorkoutService.send(context, WorkoutService.ACTION_NEXT) },
                     colors = buttonColors, modifier = Modifier.weight(1f).semantics { contentDescription = "Next step" },
@@ -117,5 +126,14 @@ fun RunScreen(onExit: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+/** Two bars drawn in the content colour; the ⏸ glyph renders as a coloured emoji on some devices. */
+@Composable
+private fun PauseIcon() {
+    val c = LocalContentColor.current
+    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        repeat(2) { Box(Modifier.width(5.dp).height(18.dp).background(c)) }
     }
 }
