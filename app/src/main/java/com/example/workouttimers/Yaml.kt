@@ -91,7 +91,7 @@ object Yaml {
             val t = TimerDef(
                 name = (m["name"] as? String)?.ifBlank { null } ?: "Timer",
                 color = parseColor(m["color"] as? String),
-                seconds = (m["seconds"] as? String)?.toIntOrNull()?.coerceIn(1, 99 * 60 + 59) ?: 30,
+                seconds = (m["seconds"] as? String)?.toIntOrNull()?.coerceIn(1, MAX_TIMER_SECONDS) ?: 30,
             )
             timerIds[fileId] = t.id
             t
@@ -160,15 +160,29 @@ object Yaml {
         }
     }
 
-    private fun quote(s: String) =
-        "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n") + "\""
+    private fun quote(s: String): String {
+        val sb = StringBuilder("\"")
+        for (c in s) when {
+            c == '\\' -> sb.append("\\\\")
+            c == '"' -> sb.append("\\\"")
+            c == '\n' -> sb.append("\\n")
+            c == '\r' -> sb.append("\\r")
+            c == '\t' -> sb.append("\\t")
+            c < ' ' -> sb.append("\\u%04x".format(c.code))
+            else -> sb.append(c)
+        }
+        return sb.append('"').toString()
+    }
 }
 
 /** Tiny block-style YAML reader: nested maps, lists, scalars (all returned as String). No anchors/flow. */
 object MiniYaml {
     fun parse(src: String): Any? {
         val lines = ArrayList<Pair<Int, String>>()
-        for (raw in src.replace("\t", "  ").removePrefix("\uFEFF").lines()) {
+        for (rawLine in src.removePrefix("\uFEFF").lines()) {
+            // Tabs only count as indentation when leading; inside values they are kept as they are.
+            val lead = rawLine.takeWhile { it == ' ' || it == '\t' }
+            val raw = lead.replace("\t", "  ") + rawLine.substring(lead.length)
             val text = stripComment(raw).trimEnd()
             if (text.isBlank() || text.trim() == "---") continue
             lines += (text.length - text.trimStart().length) to text.trim()
@@ -254,6 +268,7 @@ object MiniYaml {
                     when (val e = s[i]) {
                         'n' -> sb.append('\n')
                         't' -> sb.append('\t')
+                        'r' -> sb.append('\r')
                         'u' -> if (i + 4 < s.length) {
                             sb.append(s.substring(i + 1, i + 5).toInt(16).toChar())
                             i += 4
@@ -263,9 +278,23 @@ object MiniYaml {
                 } else sb.append(c)
                 i++
             }
+            if (i >= s.length) throw IllegalArgumentException("Unterminated quote near: $s")
             sb.toString()
         }
-        s.startsWith("'") -> s.drop(1).replace("''", "\u0000").substringBefore('\'').replace("\u0000", "'")
+        s.startsWith("'") -> {
+            val sb = StringBuilder()
+            var i = 1
+            while (i < s.length) {
+                if (s[i] == '\'') {
+                    if (i + 1 < s.length && s[i + 1] == '\'') { sb.append('\''); i += 2; continue }
+                    break
+                }
+                sb.append(s[i])
+                i++
+            }
+            if (i >= s.length) throw IllegalArgumentException("Unterminated quote near: $s")
+            sb.toString()
+        }
         else -> s
     }
 

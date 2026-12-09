@@ -199,8 +199,8 @@ fun HomeScreen(
                     }
                 } else if (tab == 2) {
                     item {
-                        val weekStart = weekStart(todayDate)
-                        val thisWeek = history.countInWeek(weekStart)
+                        val monday = weekStart(todayDate)
+                        val thisWeek = history.countInWeek(monday)
                         Card(Modifier.fillMaxWidth()) {
                             Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                                 Stat("${currentStreak(doneDays, todayDate)}", "streak")

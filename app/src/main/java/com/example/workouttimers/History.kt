@@ -103,10 +103,11 @@ object History {
 
     /** Best effort: a full disk must not break a run. The in-memory list is still updated. */
     private fun save(context: Context) {
-        runCatching {
-            val dir = context.filesDir
+        val dir = context.filesDir
+        val json = toJson(entries)
+        DiskWriter.run {
             val tmp = File(dir, "$FILE.tmp")
-            tmp.writeText(toJson(entries))
+            tmp.writeText(json)
             tmp.renameTo(File(dir, FILE))
         }
     }

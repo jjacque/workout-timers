@@ -49,7 +49,7 @@ fun TimerEditor(vm: AppViewModel, initial: TimerDef, onClose: () -> Unit) {
     var color by remember { mutableStateOf(initial.color) }
     var min by remember { mutableStateOf((initial.seconds / 60).toString()) }
     var sec by remember { mutableStateOf((initial.seconds % 60).toString()) }
-    val total = (min.toIntOrNull() ?: 0) * 60 + (sec.toIntOrNull() ?: 0)
+    val total = ((min.toIntOrNull() ?: 0) * 60 + (sec.toIntOrNull() ?: 0)).coerceAtMost(MAX_TIMER_SECONDS)
     val numeric = KeyboardOptions(keyboardType = KeyboardType.Number)
 
     BackHandler { onClose() }
@@ -92,7 +92,7 @@ fun TimerEditor(vm: AppViewModel, initial: TimerDef, onClose: () -> Unit) {
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
-                    value = min, onValueChange = { min = it.filter(Char::isDigit).take(3) },
+                    value = min, onValueChange = { min = it.filter(Char::isDigit).take(2) },
                     label = { Text("Minutes") }, singleLine = true, keyboardOptions = numeric,
                     modifier = Modifier.weight(1f),
                 )
