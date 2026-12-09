@@ -15,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,11 +52,12 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun App(vm: AppViewModel = viewModel()) {
     val context = LocalContext.current
+    LaunchedEffect(Unit) { History.load(context) }
     // Reopening the app (e.g. from the notification) while a run is active returns to it.
     var screen by remember { mutableStateOf<Screen>(if (RunState.active) Screen.Run else Screen.Home) }
-    fun run(steps: List<Step>) {
+    fun run(seq: WorkoutSequence, steps: List<Step>) {
         if (steps.isEmpty()) return
-        WorkoutService.start(context, steps)
+        WorkoutService.start(context, steps, seq.id, seq.name)
         screen = Screen.Run
     }
     when (val s = screen) {

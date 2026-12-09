@@ -22,6 +22,8 @@ Week tab: Monday-Sunday, each day holds any number of sequences (added with +, r
 Each entry can have a label shown in front of the sequence name ("Morning · Workout", "10AM · …"): type it when adding, or tap an entry to change it. ▶ on an entry runs that sequence. Today is highlighted.
 The plan is included in YAML export/import and sharing (`week:` section).
 
+History: every run played to the end is logged (sequence, date, duration). The Week tab shows your current and best streak (consecutive days with a finished run), runs this week and the total, and a ✓ next to planned entries already done that day. ⋮ → History lists the runs and can clear them. The log stays on the device (`history.json`): it is not part of YAML export/import.
+
 Editing: timers and sequences open in full-screen editors with a ✕ (discard) and ✓ (save) button.
 Each list item has a ⋮ menu: Edit, Duplicate, Delete.
 

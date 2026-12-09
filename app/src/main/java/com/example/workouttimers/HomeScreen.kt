@@ -3,7 +3,11 @@ package com.example.workouttimers
 import android.content.Intent
 import androidx.core.content.FileProvider
 import java.io.File
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -67,7 +71,7 @@ fun HomeScreen(
     vm: AppViewModel,
     onEditTimer: (TimerDef) -> Unit,
     onEditSeq: (WorkoutSequence) -> Unit,
-    onRun: (List<Step>) -> Unit,
+    onRun: (WorkoutSequence, List<Step>) -> Unit,
 ) {
     val context = LocalContext.current
     var tab by rememberSaveable { mutableIntStateOf(0) } // 0 = Sequences, 1 = Timers
@@ -80,6 +84,10 @@ fun HomeScreen(
     var editLabel by remember { mutableStateOf("") }
     val today = remember { LocalDate.now().dayOfWeek.value - 1 }
     val data = vm.data
+    val history = History.entries
+    val todayDate = remember { LocalDate.now() }
+    val doneDays = remember(history) { history.days() }
+    var showHistory by remember { mutableStateOf(false) }
 
     fun toast(msg: String) = Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
 
@@ -110,6 +118,10 @@ fun HomeScreen(
                             Icon(Icons.Default.MoreVert, contentDescription = "Menu")
                         }
                         DropdownMenu(expanded = topMenu, onDismissRequest = { topMenu = false }) {
+                            DropdownMenuItem(text = { Text("History") }, onClick = {
+                                topMenu = false
+                                showHistory = true
+                            })
                             DropdownMenuItem(text = { Text("Export to file (YAML)") }, onClick = {
                                 topMenu = false
                                 exportLauncher.launch("workout-timers.yaml")
@@ -178,6 +190,18 @@ fun HomeScreen(
                         }
                     }
                 } else if (tab == 2) {
+                    item {
+                        val weekStart = weekStart(todayDate)
+                        val thisWeek = history.count { it.date() >= weekStart }
+                        Card(Modifier.fillMaxWidth()) {
+                            Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                                Stat("${currentStreak(doneDays, todayDate)}", "streak")
+                                Stat("${bestStreak(doneDays)}", "best")
+                                Stat("$thisWeek", "this week")
+                                Stat("${history.size}", "total")
+                            }
+                        }
+                    }
                     items(7) { day ->
                         val entries = data.week.getOrElse(day) { emptyList() }
                         val dayFlat = entries.flatMap { data.flatten(it.sequenceId) }
@@ -208,6 +232,8 @@ fun HomeScreen(
                                 entries.forEachIndexed { idx, entry ->
                                     val s = data.sequence(entry.sequenceId)
                                     val steps = data.flatten(entry.sequenceId)
+                                    val dayDate = weekStart(todayDate).plusDays(day.toLong())
+                                    val done = history.any { it.sequenceId == entry.sequenceId && it.date() == dayDate }
                                     Row(
                                         Modifier.fillMaxWidth().clickable {
                                             editEntry = day to idx
@@ -222,11 +248,12 @@ fun HomeScreen(
                                                     append("  ·  ")
                                                 }
                                                 append(s?.name ?: "(deleted)")
+                                                if (done) append("  ✓")
                                             },
                                             fontSize = 16.sp, modifier = Modifier.weight(1f),
                                         )
                                         Text(fmt(steps.sumOf { it.seconds }), style = MaterialTheme.typography.bodySmall)
-                                        IconButton(onClick = { onRun(steps) }, enabled = steps.isNotEmpty()) {
+                                        IconButton(onClick = { if (s != null) onRun(s, steps) }, enabled = s != null && steps.isNotEmpty()) {
                                             Icon(Icons.Default.PlayArrow, contentDescription = "Start")
                                         }
                                         IconButton(onClick = { vm.removeFromDay(day, idx) }) {
@@ -252,7 +279,7 @@ fun HomeScreen(
                                         style = MaterialTheme.typography.bodySmall,
                                     )
                                 }
-                                IconButton(onClick = { onRun(steps) }, enabled = steps.isNotEmpty()) {
+                                IconButton(onClick = { onRun(s, steps) }, enabled = steps.isNotEmpty()) {
                                     Icon(Icons.Default.PlayArrow, contentDescription = "Start")
                                 }
                                 ItemMenu(
@@ -325,6 +352,12 @@ fun HomeScreen(
         )
     }
 
+    if (showHistory) HistoryDialog(
+        entries = history,
+        onClear = { History.clear(context) },
+        onDismiss = { showHistory = false },
+    )
+
     pendingDelete?.let { target ->
         val (kind, name) = when (target) {
             is TimerDef -> "timer" to target.name
@@ -388,4 +421,48 @@ private fun ItemMenu(onEdit: () -> Unit, onDuplicate: () -> Unit, onDelete: () -
             DropdownMenuItem(text = { Text("Delete") }, onClick = { open = false; onDelete() })
         }
     }
+}
+
+@Composable
+private fun Stat(value: String, label: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Text(label, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+/** Finished runs, newest first, with a confirmation before clearing. */
+@Composable
+private fun HistoryDialog(entries: List<HistoryEntry>, onClear: () -> Unit, onDismiss: () -> Unit) {
+    var confirmClear by remember { mutableStateOf(false) }
+    val fmtDate = remember { DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("History") },
+        text = {
+            if (entries.isEmpty()) Text("No finished runs yet.")
+            else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(entries.asReversed()) { e ->
+                    Column {
+                        Text(e.name.ifBlank { "(unnamed)" }, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                        Text(
+                            "${Instant.ofEpochMilli(e.finishedAtMs).atZone(ZoneId.systemDefault()).format(fmtDate)} · ${fmt(e.seconds)}",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        dismissButton = {
+            if (entries.isNotEmpty()) TextButton(onClick = { confirmClear = true }) { Text("Clear") }
+        },
+    )
+    if (confirmClear) AlertDialog(
+        onDismissRequest = { confirmClear = false },
+        title = { Text("Clear history?") },
+        text = { Text("All recorded runs and streaks are removed. This cannot be undone.") },
+        confirmButton = { TextButton(onClick = { onClear(); confirmClear = false }) { Text("Clear") } },
+        dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancel") } },
+    )
 }
