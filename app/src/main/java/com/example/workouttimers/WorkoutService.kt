@@ -41,10 +41,14 @@ object RunState {
     var sequenceId = ""
     var sequenceName = ""
 
+    /** Time actually played (not paused, not skipped), for the history log. */
+    var elapsedMs = 0L
+
     fun begin(newSteps: List<Step>, id: String, name: String) {
         steps = newSteps
         sequenceId = id
         sequenceName = name
+        elapsedMs = 0L
         paused = false
         finished = false
         active = true
@@ -132,6 +136,7 @@ class WorkoutService : Service() {
             last = now
             if (!s.paused && !s.finished) {
                 s.remainingMs -= dt
+                s.elapsedMs += dt
                 val sec = ((s.remainingMs + 999) / 1000).toInt()
                 if (sec > 3) lastBeep = -1
                 if (sec in 1..3 && sec != lastBeep) {
@@ -163,13 +168,11 @@ class WorkoutService : Service() {
     }
 
     private fun finishRun() {
-        History.add(
-            this,
-            HistoryEntry(
-                RunState.sequenceId, RunState.sequenceName,
-                System.currentTimeMillis(), RunState.steps.sumOf { it.seconds },
-            ),
-        )
+        val planned = RunState.steps.sumOf { it.seconds }
+        val played = (RunState.elapsedMs / 1000).toInt()
+        if (countsAsCompleted(planned, played)) {
+            History.add(this, HistoryEntry(RunState.sequenceId, RunState.sequenceName, System.currentTimeMillis(), played))
+        }
         releaseLock()
         stopForeground(STOP_FOREGROUND_DETACH)
         notifyNow() // replaces the ongoing notification with a dismissible "Finished" one

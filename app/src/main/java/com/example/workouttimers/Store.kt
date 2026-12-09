@@ -12,6 +12,8 @@ class Store(context: Context) {
     fun load(): AppData = try {
         if (file.exists()) parse(file.readText()) else seed()
     } catch (e: Exception) {
+        // Unreadable file: keep it aside, otherwise the next save would overwrite it with seed data.
+        runCatching { file.copyTo(File(file.parentFile, "data.json.bad"), overwrite = true) }
         seed()
     }
 

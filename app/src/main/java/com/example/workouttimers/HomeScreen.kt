@@ -212,7 +212,7 @@ fun HomeScreen(
                     }
                     items(7) { day ->
                         val entries = data.week.getOrElse(day) { emptyList() }
-                        val dayFlat = entries.flatMap { data.flatten(it.sequenceId) }
+                        val dayFlat = remember(data, day) { entries.flatMap { data.flatten(it.sequenceId) } }
                         val isToday = day == today
                         Card(
                             Modifier.fillMaxWidth(),
@@ -229,7 +229,7 @@ fun HomeScreen(
                                             fontSize = 18.sp, fontWeight = FontWeight.Medium,
                                         )
                                         if (entries.isNotEmpty()) Text(
-                                            "${dayFlat.size} steps · ${fmt(dayFlat.sumOf { it.seconds })}",
+                                            "${stepCountText(dayFlat.size)} · ${fmt(dayFlat.sumOf { it.seconds })}",
                                             style = MaterialTheme.typography.bodySmall,
                                         )
                                     }
@@ -239,7 +239,7 @@ fun HomeScreen(
                                 }
                                 entries.forEachIndexed { idx, entry ->
                                     val s = data.sequence(entry.sequenceId)
-                                    val steps = data.flatten(entry.sequenceId)
+                                    val steps = remember(data, entry.sequenceId) { data.flatten(entry.sequenceId) }
                                     val dayDate = weekStart(todayDate).plusDays(day.toLong())
                                     val done = history.any { it.sequenceId == entry.sequenceId && it.date() == dayDate }
                                     Row(
@@ -274,7 +274,7 @@ fun HomeScreen(
                     }
                 } else {
                     items(data.sequences, key = { it.id }) { s ->
-                        val steps = data.flatten(s.id)
+                        val steps = remember(data, s.id) { data.flatten(s.id) }
                         Card(Modifier.fillMaxWidth().clickable { onEditSeq(s) }) {
                             Row(
                                 Modifier.padding(start = 16.dp, top = 4.dp, bottom = 4.dp, end = 4.dp).fillMaxWidth(),
@@ -283,7 +283,7 @@ fun HomeScreen(
                                 Column(Modifier.weight(1f)) {
                                     Text(s.name, fontSize = 18.sp, fontWeight = FontWeight.Medium)
                                     Text(
-                                        "${steps.size} steps · ${fmt(steps.sumOf { it.seconds })}",
+                                        "${stepCountText(steps.size)} · ${fmt(steps.sumOf { it.seconds })}",
                                         style = MaterialTheme.typography.bodySmall,
                                     )
                                 }

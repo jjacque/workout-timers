@@ -69,8 +69,8 @@ fun SequenceEditor(
     var picker by remember { mutableIntStateOf(PICK_NONE) }
     val data = vm.data
     val isNew = data.sequence(initial.id) == null
-    val preview = data.copy(sequences = data.sequences.filter { it.id != draft.id } + draft)
-    val steps = preview.flatten(draft.id)
+    val preview = remember(data, draft) { data.copy(sequences = data.sequences.filter { it.id != draft.id } + draft) }
+    val steps = remember(preview) { preview.flatten(draft.id) }
 
     BackHandler { onClose() }
 
@@ -116,7 +116,7 @@ fun SequenceEditor(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Text(
-                        "${steps.size} steps · ${fmt(steps.sumOf { it.seconds })}",
+                        "${stepCountText(steps.size)} · ${fmt(steps.sumOf { it.seconds })}",
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
