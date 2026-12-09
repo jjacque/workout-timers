@@ -76,7 +76,16 @@ class WorkoutService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_PAUSE -> RunState.paused = !RunState.paused
-            ACTION_NEXT -> RunState.goTo(RunState.index + 1)
+            ACTION_NEXT -> {
+                val wasFinished = RunState.finished
+                RunState.goTo(RunState.index + 1)
+                if (!wasFinished && RunState.finished) {
+                    // Next on the last step completes the run, same as the timer expiring.
+                    job?.cancel()
+                    finishRun()
+                    return START_NOT_STICKY
+                }
+            }
             ACTION_PREV -> RunState.goTo(RunState.index - 1)
             ACTION_STOP -> {
                 stopRun()
