@@ -135,8 +135,9 @@ class WorkoutService : Service() {
             val dt = now - last
             last = now
             if (!s.paused && !s.finished) {
+                // A late tick can overshoot the step: only count the time that was really left.
+                s.elapsedMs += dt.coerceAtMost(s.remainingMs.coerceAtLeast(0L))
                 s.remainingMs -= dt
-                s.elapsedMs += dt
                 val sec = ((s.remainingMs + 999) / 1000).toInt()
                 if (sec > 3) lastBeep = -1
                 if (sec in 1..3 && sec != lastBeep) {
@@ -169,8 +170,9 @@ class WorkoutService : Service() {
 
     private fun finishRun() {
         val planned = RunState.steps.sumOf { it.seconds }
-        val played = (RunState.elapsedMs / 1000).toInt()
-        if (countsAsCompleted(planned, played)) {
+        val playedMs = RunState.elapsedMs
+        if (countsAsCompleted(planned, playedMs)) {
+            val played = ((playedMs + 500) / 1000).toInt() // nearest second
             History.add(this, HistoryEntry(RunState.sequenceId, RunState.sequenceName, System.currentTimeMillis(), played))
         }
         releaseLock()

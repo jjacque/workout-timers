@@ -48,29 +48,40 @@ fun AppData.sequence(id: String) = sequences.firstOrNull { it.id == id }
 /** Upper bound on the steps of one run: nested series (99 x 99 x ...) could otherwise explode. */
 const val MAX_STEPS = 5000
 
-fun stepCountText(n: Int) = if (n >= MAX_STEPS) "$n+ steps" else "$n steps"
+/** "12 steps", or "5000+ steps" when the expansion was cut at [MAX_STEPS]. */
+fun stepCountText(n: Int, capped: Boolean) = if (capped) "$n+ steps" else "$n steps"
+
+/** Result of [flattenCapped]: [capped] is true only if steps were really dropped. */
+class Flattened(val steps: List<Step>, val capped: Boolean)
 
 /** Expand a sequence into the flat ordered list of steps (series unrolled), at most [MAX_STEPS]. */
-fun AppData.flatten(seqId: String): List<Step> {
+fun AppData.flatten(seqId: String): List<Step> = flattenCapped(seqId).steps
+
+fun AppData.flattenCapped(seqId: String): Flattened {
     val out = mutableListOf<Step>()
+    var capped = false
+    fun add(step: Step) {
+        if (out.size >= MAX_STEPS) capped = true else out += step
+    }
     fun walk(id: String, ctx: List<String>, stack: Set<String>) {
-        if (id in stack || out.size >= MAX_STEPS) return // cycle guard + size cap
+        if (id in stack || capped) return // cycle guard + size cap
         val seq = sequence(id) ?: return
         for (item in seq.items) {
+            if (capped) return
             when (item) {
                 is TimerItem -> timer(item.timerId)?.let {
-                    if (out.size < MAX_STEPS) out += Step(it.name, it.color, it.seconds, ctx.joinToString(" · "))
+                    add(Step(it.name, it.color, it.seconds, ctx.joinToString(" · ")))
                 }
                 is TimerSerieItem -> timer(item.timerId)?.let {
                     for (r in 1..item.times) {
-                        if (out.size >= MAX_STEPS) return
-                        out += Step(it.name, it.color, it.seconds, (ctx + "${it.name} $r/${item.times}").joinToString(" · "))
+                        if (capped) return
+                        add(Step(it.name, it.color, it.seconds, (ctx + "${it.name} $r/${item.times}").joinToString(" · ")))
                     }
                 }
                 is SerieItem -> {
                     val sub = sequence(item.sequenceId) ?: continue
                     for (r in 1..item.times) {
-                        if (out.size >= MAX_STEPS) return
+                        if (capped) return
                         walk(sub.id, ctx + "${sub.name} $r/${item.times}", stack + id)
                     }
                 }
@@ -78,7 +89,7 @@ fun AppData.flatten(seqId: String): List<Step> {
         }
     }
     walk(seqId, emptyList(), emptySet())
-    return out
+    return Flattened(out, capped)
 }
 
 /** True if sequence [parent] contains [target] anywhere in its series tree. */

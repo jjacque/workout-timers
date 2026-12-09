@@ -61,8 +61,8 @@ fun bestStreak(days: Set<LocalDate>): Int {
 fun weekStart(date: LocalDate): LocalDate = date.with(DayOfWeek.MONDAY)
 
 /** A run is logged only if at least half of its planned time was really played (not just skipped with Next). */
-fun countsAsCompleted(plannedSeconds: Int, elapsedSeconds: Int): Boolean =
-    plannedSeconds > 0 && elapsedSeconds * 2 >= plannedSeconds
+fun countsAsCompleted(plannedSeconds: Int, elapsedMs: Long): Boolean =
+    plannedSeconds > 0 && elapsedMs * 2 >= plannedSeconds * 1000L
 
 /** Runs finished from [weekStart] (a Monday) through the following Sunday; later or earlier dates are ignored. */
 fun List<HistoryEntry>.countInWeek(weekStart: LocalDate, zone: ZoneId = ZoneId.systemDefault()): Int =
