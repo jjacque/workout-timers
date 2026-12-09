@@ -75,7 +75,10 @@ fun RunScreen(onExit: () -> Unit) {
             if (finished) {
                 Text("Done!", color = fg, fontSize = 56.sp, fontWeight = FontWeight.Bold)
             } else {
-                Text(step.name, color = fg, fontSize = 40.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                Text(
+                    step.name, color = fg, fontSize = 40.sp, lineHeight = 46.sp,
+                    fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
+                )
                 Text(fmt(((s.remainingMs + 999) / 1000).toInt()), color = fg, fontSize = 96.sp, fontWeight = FontWeight.Light)
                 steps.getOrNull(s.index + 1)?.let {
                     Text("Next: ${it.name} (${fmt(it.seconds)})", color = fg.copy(alpha = 0.8f), fontSize = 16.sp)
