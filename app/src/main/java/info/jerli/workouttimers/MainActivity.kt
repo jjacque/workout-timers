@@ -1,4 +1,4 @@
-package com.example.workouttimers
+package info.jerli.workouttimers
 
 import android.Manifest
 import android.content.pm.PackageManager

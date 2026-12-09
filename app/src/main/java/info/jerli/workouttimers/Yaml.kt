@@ -1,4 +1,4 @@
-package com.example.workouttimers
+package info.jerli.workouttimers
 
 import java.util.UUID
 

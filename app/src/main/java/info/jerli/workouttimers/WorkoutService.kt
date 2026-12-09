@@ -1,4 +1,4 @@
-package com.example.workouttimers
+package info.jerli.workouttimers
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -260,10 +260,10 @@ class WorkoutService : Service() {
     companion object {
         private const val CHANNEL = "workout"
         private const val NOTIF_ID = 1
-        const val ACTION_PAUSE = "com.example.workouttimers.PAUSE"
-        const val ACTION_NEXT = "com.example.workouttimers.NEXT"
-        const val ACTION_PREV = "com.example.workouttimers.PREV"
-        const val ACTION_STOP = "com.example.workouttimers.STOP"
+        const val ACTION_PAUSE = "info.jerli.workouttimers.PAUSE"
+        const val ACTION_NEXT = "info.jerli.workouttimers.NEXT"
+        const val ACTION_PREV = "info.jerli.workouttimers.PREV"
+        const val ACTION_STOP = "info.jerli.workouttimers.STOP"
 
         /** Begin (or restart) a run. Call from a visible activity. */
         fun start(context: Context, steps: List<Step>, sequenceId: String = RunState.sequenceId, sequenceName: String = RunState.sequenceName) {

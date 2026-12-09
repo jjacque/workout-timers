@@ -77,8 +77,7 @@ and build:
 ```
 
 Without `keystore.properties` the same command produces an unsigned `info.jerli.workouttimers.apk`, which cannot
-be installed. The application id is `info.jerli.workouttimers` (the Kotlin package stays
-`com.example.workouttimers`).
+be installed. The application id and the Kotlin package are both `info.jerli.workouttimers`.
 
 ### Versioning
 

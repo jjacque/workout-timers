@@ -24,7 +24,7 @@ val appVersionCode = tagMatch?.destructured?.let { (major, minor, patch) ->
 } ?: 1
 
 android {
-    namespace = "com.example.workouttimers"
+    namespace = "info.jerli.workouttimers"
     compileSdk {
         version = release(37) { minorApiLevel = 1 }
     }
