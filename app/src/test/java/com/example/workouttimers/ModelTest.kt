@@ -16,6 +16,7 @@ class ModelTest {
         val start = System.nanoTime()
         val steps = d.flatten(c.id)
         assertEquals(MAX_STEPS, steps.size)
+        assertTrue(d.flattenCapped(c.id).capped)
         assertTrue("flatten too slow", (System.nanoTime() - start) / 1_000_000 < 2000)
     }
 
@@ -28,16 +29,34 @@ class ModelTest {
 
     @Test
     fun stepCountTextMarksTheCap() {
-        assertEquals("4 steps", stepCountText(4))
-        assertEquals("5000+ steps", stepCountText(MAX_STEPS))
+        assertEquals("4 steps", stepCountText(4, false))
+        assertEquals("5000+ steps", stepCountText(MAX_STEPS, true))
     }
 
     @Test
     fun skippedRunsDoNotCount() {
-        assertTrue(countsAsCompleted(100, 100))
-        assertTrue(countsAsCompleted(100, 50))
-        assertFalse(countsAsCompleted(100, 49))
+        assertTrue(countsAsCompleted(100, 100_000))
+        assertTrue(countsAsCompleted(100, 50_000))
+        assertFalse(countsAsCompleted(100, 49_999))
         assertFalse(countsAsCompleted(100, 0)) // Next pressed through every step
         assertFalse(countsAsCompleted(0, 0))
+    }
+
+    @Test
+    fun halfTimeIsCheckedInMilliseconds() {
+        assertTrue(countsAsCompleted(3, 1_500)) // 1.5 s of a 3 s plan
+        assertFalse(countsAsCompleted(3, 1_499))
+    }
+
+    @Test
+    fun exactlyMaxStepsIsNotCapped() {
+        val t = TimerDef(name = "T", color = Palette[0], seconds = 1)
+        fun seq(n: Int) = AppData(listOf(t), listOf(WorkoutSequence(id = "s", name = "S", items = listOf(TimerSerieItem(t.id, n)))))
+        val exact = seq(MAX_STEPS).flattenCapped("s")
+        assertEquals(MAX_STEPS, exact.steps.size)
+        assertFalse(exact.capped)
+        val over = seq(MAX_STEPS + 1).flattenCapped("s")
+        assertEquals(MAX_STEPS, over.steps.size)
+        assertTrue(over.capped)
     }
 }

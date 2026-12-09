@@ -212,7 +212,9 @@ fun HomeScreen(
                     }
                     items(7) { day ->
                         val entries = data.week.getOrElse(day) { emptyList() }
-                        val dayFlat = remember(data, day) { entries.flatMap { data.flatten(it.sequenceId) } }
+                        val dayRes = remember(data, day) { entries.map { data.flattenCapped(it.sequenceId) } }
+                        val dayFlat = dayRes.flatMap { it.steps }
+                        val dayCapped = dayRes.any { it.capped }
                         val isToday = day == today
                         Card(
                             Modifier.fillMaxWidth(),
@@ -229,7 +231,7 @@ fun HomeScreen(
                                             fontSize = 18.sp, fontWeight = FontWeight.Medium,
                                         )
                                         if (entries.isNotEmpty()) Text(
-                                            "${stepCountText(dayFlat.size)} · ${fmt(dayFlat.sumOf { it.seconds })}",
+                                            "${stepCountText(dayFlat.size, dayCapped)} · ${fmt(dayFlat.sumOf { it.seconds })}",
                                             style = MaterialTheme.typography.bodySmall,
                                         )
                                     }
@@ -274,7 +276,8 @@ fun HomeScreen(
                     }
                 } else {
                     items(data.sequences, key = { it.id }) { s ->
-                        val steps = remember(data, s.id) { data.flatten(s.id) }
+                        val res = remember(data, s.id) { data.flattenCapped(s.id) }
+                        val steps = res.steps
                         Card(Modifier.fillMaxWidth().clickable { onEditSeq(s) }) {
                             Row(
                                 Modifier.padding(start = 16.dp, top = 4.dp, bottom = 4.dp, end = 4.dp).fillMaxWidth(),
@@ -283,7 +286,7 @@ fun HomeScreen(
                                 Column(Modifier.weight(1f)) {
                                     Text(s.name, fontSize = 18.sp, fontWeight = FontWeight.Medium)
                                     Text(
-                                        "${stepCountText(steps.size)} · ${fmt(steps.sumOf { it.seconds })}",
+                                        "${stepCountText(steps.size, res.capped)} · ${fmt(steps.sumOf { it.seconds })}",
                                         style = MaterialTheme.typography.bodySmall,
                                     )
                                 }

@@ -70,7 +70,8 @@ fun SequenceEditor(
     val data = vm.data
     val isNew = data.sequence(initial.id) == null
     val preview = remember(data, draft) { data.copy(sequences = data.sequences.filter { it.id != draft.id } + draft) }
-    val steps = remember(preview) { preview.flatten(draft.id) }
+    val flat = remember(preview) { preview.flattenCapped(draft.id) }
+    val steps = flat.steps
 
     BackHandler { onClose() }
 
@@ -116,7 +117,7 @@ fun SequenceEditor(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Text(
-                        "${stepCountText(steps.size)} · ${fmt(steps.sumOf { it.seconds })}",
+                        "${stepCountText(steps.size, flat.capped)} · ${fmt(steps.sumOf { it.seconds })}",
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
