@@ -87,4 +87,31 @@ class YamlTest {
     fun garbage() {
         Yaml.parseExport("just text")
     }
+
+    @Test
+    fun controlCharactersSurviveRoundTrip() {
+        val t = TimerDef(name = "A\tB\r\nC \u0001 \"q\" \\", color = Palette[0], seconds = 10)
+        val d = AppData(listOf(t), listOf(WorkoutSequence(name = "S", items = listOf(TimerItem(t.id)))))
+        val back = Yaml.parseExport(Yaml.export(d))
+        assertEquals(t.name, back.timers[0].name)
+    }
+
+    @Test
+    fun tabInsideQuotedValueIsKept() {
+        val d = Yaml.parseExport("timers:\n  - id: a\n    name: \"x\ty\"\n    seconds: 5\n")
+        assertEquals("x\ty", d.timers[0].name)
+    }
+
+    @Test
+    fun unterminatedQuoteIsRejected() {
+        for (bad in listOf("timers:\n  - id: a\n    name: \"oops\n", "timers:\n  - id: a\n    name: 'oops\n")) {
+            try { Yaml.parseExport(bad); assertTrue("accepted: $bad", false) } catch (e: IllegalArgumentException) { }
+        }
+    }
+
+    @Test
+    fun longTimerIsClampedToEditorLimit() {
+        val d = Yaml.parseExport("timers:\n  - id: a\n    name: Long\n    seconds: 99999\n")
+        assertEquals(MAX_TIMER_SECONDS, d.timers[0].seconds)
+    }
 }

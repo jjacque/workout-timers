@@ -4,6 +4,7 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.util.concurrent.Executors
 
 /** Persists [AppData] as JSON in the app's private files dir. */
 class Store(context: Context) {
@@ -17,10 +18,14 @@ class Store(context: Context) {
         seed()
     }
 
+    /** Serialized here, written on a background thread (in order), so edits never block the UI. */
     fun save(data: AppData) {
-        val tmp = File(file.parentFile, "data.json.tmp")
-        tmp.writeText(toJson(data))
-        tmp.renameTo(file)
+        val json = toJson(data)
+        DiskWriter.run {
+            val tmp = File(file.parentFile, "data.json.tmp")
+            tmp.writeText(json)
+            tmp.renameTo(file)
+        }
     }
 
     private fun seed(): AppData {
@@ -105,5 +110,14 @@ class Store(context: Context) {
             }
         } else List(7) { emptyList() }
         return AppData(timers, seqs, week)
+    }
+}
+
+/** One background thread for small file writes: keeps them off the UI thread and in order. */
+object DiskWriter {
+    private val executor = Executors.newSingleThreadExecutor { r -> Thread(r, "disk-writer").apply { isDaemon = false } }
+
+    fun run(block: () -> Unit) {
+        executor.execute { runCatching(block) }
     }
 }

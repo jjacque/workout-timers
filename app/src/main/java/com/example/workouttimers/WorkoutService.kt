@@ -78,7 +78,13 @@ class WorkoutService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        when (intent?.action) {
+        val a = intent?.action
+        if ((a == ACTION_PAUSE || a == ACTION_NEXT || a == ACTION_PREV) && (!RunState.active || RunState.finished)) {
+            // Stale intent (old notification, restarted process): nothing to control, don't leave an idle service.
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        when (a) {
             ACTION_PAUSE -> RunState.paused = !RunState.paused
             ACTION_NEXT -> {
                 val wasFinished = RunState.finished
@@ -102,16 +108,17 @@ class WorkoutService : Service() {
     }
 
     private fun startRun() {
-        if (RunState.steps.isEmpty()) {
-            stopRun()
-            return
-        }
         createChannel()
         val n = buildNotification()
+        // startForegroundService() requires startForeground() promptly, even if we stop right after.
         if (Build.VERSION.SDK_INT >= 34) {
             startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         } else {
             startForeground(NOTIF_ID, n)
+        }
+        if (RunState.steps.isEmpty()) {
+            stopRun()
+            return
         }
         if (wakeLock == null) {
             val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
@@ -230,7 +237,7 @@ class WorkoutService : Service() {
             PendingIntent.getActivity(this, 0, it, PendingIntent.FLAG_IMMUTABLE)
         }
         val b = Notification.Builder(this, CHANNEL)
-            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+            .setSmallIcon(R.drawable.ic_stat_dumbbell)
             .setContentIntent(open)
             .setOnlyAlertOnce(true)
             .setCategory(Notification.CATEGORY_WORKOUT)

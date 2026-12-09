@@ -20,6 +20,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -93,17 +95,21 @@ fun RunScreen(onExit: () -> Unit) {
             } else {
                 Button(
                     onClick = { WorkoutService.send(context, WorkoutService.ACTION_PREV) },
-                    colors = buttonColors, modifier = Modifier.weight(1f),
-                ) { Text("⏮", fontSize = 22.sp) }
+                    colors = buttonColors, modifier = Modifier.weight(1f).semantics { contentDescription = "Previous step" },
+                ) { Text("⏮\uFE0E", fontSize = 22.sp) }
                 Button(
                     onClick = { WorkoutService.send(context, WorkoutService.ACTION_PAUSE) },
-                    colors = buttonColors, modifier = Modifier.weight(1f),
-                ) { Text(if (s.paused) "▶" else "⏸", fontSize = 22.sp) }
+                    colors = buttonColors,
+                    modifier = Modifier.weight(1f).semantics { contentDescription = if (s.paused) "Resume" else "Pause" },
+                ) { Text(if (s.paused) "▶\uFE0E" else "⏸\uFE0E", fontSize = 22.sp) }
                 Button(
                     onClick = { WorkoutService.send(context, WorkoutService.ACTION_NEXT) },
-                    colors = buttonColors, modifier = Modifier.weight(1f),
-                ) { Text("⏭", fontSize = 22.sp) }
-                Button(onClick = ::exit, colors = buttonColors, modifier = Modifier.weight(1f)) {
+                    colors = buttonColors, modifier = Modifier.weight(1f).semantics { contentDescription = "Next step" },
+                ) { Text("⏭\uFE0E", fontSize = 22.sp) }
+                Button(
+                    onClick = ::exit, colors = buttonColors,
+                    modifier = Modifier.weight(1f).semantics { contentDescription = "Stop and close" },
+                ) {
                     Text("✕", fontSize = 22.sp)
                 }
             }
