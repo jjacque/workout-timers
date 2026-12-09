@@ -3,7 +3,12 @@ package com.example.workouttimers
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
+import android.util.Log
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import java.io.File
+import java.io.IOException
 import java.util.concurrent.Executors
 
 /** Persists [AppData] as JSON in the app's private files dir. */
@@ -21,11 +26,7 @@ class Store(context: Context) {
     /** Serialized here, written on a background thread (in order), so edits never block the UI. */
     fun save(data: AppData) {
         val json = toJson(data)
-        DiskWriter.run {
-            val tmp = File(file.parentFile, "data.json.tmp")
-            tmp.writeText(json)
-            tmp.renameTo(file)
-        }
+        DiskWriter.write(file, json)
     }
 
     private fun seed(): AppData {
@@ -113,11 +114,36 @@ class Store(context: Context) {
     }
 }
 
-/** One background thread for small file writes: keeps them off the UI thread and in order. */
+/**
+ * One background thread for small file writes: keeps them off the UI thread and in order.
+ * A failed write is retried once, then logged and exposed in [error] so the UI can tell the user.
+ * Every save writes a full snapshot, so the next successful save repairs a missed one.
+ */
 object DiskWriter {
     private val executor = Executors.newSingleThreadExecutor { r -> Thread(r, "disk-writer").apply { isDaemon = false } }
 
-    fun run(block: () -> Unit) {
-        executor.execute { runCatching(block) }
+    /** Message of the last failed write, null after a successful one. The UI shows it and clears it. */
+    var error by mutableStateOf<String?>(null)
+
+    fun write(target: File, text: String) {
+        executor.execute {
+            try {
+                try {
+                    writeAtomically(target, text)
+                } catch (e: Exception) {
+                    writeAtomically(target, text) // one retry (e.g. transient I/O error)
+                }
+                if (error != null && target.name == "data.json") error = null
+            } catch (e: Exception) {
+                Log.e("DiskWriter", "Could not write ${target.name}", e)
+                error = "${target.name}: ${e.javaClass.simpleName}" // full details are in the log
+            }
+        }
+    }
+
+    private fun writeAtomically(target: File, text: String) {
+        val tmp = File(target.parentFile, target.name + ".tmp")
+        tmp.writeText(text)
+        if (!tmp.renameTo(target)) throw IOException("rename of ${tmp.name} failed")
     }
 }

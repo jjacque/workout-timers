@@ -99,6 +99,15 @@ fun HomeScreen(
 
     fun toast(msg: String) = Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
 
+    // A background write failed (disk full, read-only...): say so instead of pretending it was saved.
+    val saveError = DiskWriter.error
+    LaunchedEffect(saveError) {
+        if (saveError != null) {
+            toast("Could not save changes ($saveError). They may be lost when the app closes.")
+            DiskWriter.error = null
+        }
+    }
+
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/yaml")
     ) { uri ->

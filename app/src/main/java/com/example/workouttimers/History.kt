@@ -105,11 +105,7 @@ object History {
     private fun save(context: Context) {
         val dir = context.filesDir
         val json = toJson(entries)
-        DiskWriter.run {
-            val tmp = File(dir, "$FILE.tmp")
-            tmp.writeText(json)
-            tmp.renameTo(File(dir, FILE))
-        }
+        DiskWriter.write(File(dir, FILE), json)
     }
 
     internal fun toJson(list: List<HistoryEntry>): String = JSONArray().apply {
