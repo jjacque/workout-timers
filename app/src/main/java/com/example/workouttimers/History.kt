@@ -60,6 +60,10 @@ fun bestStreak(days: Set<LocalDate>): Int {
 /** Monday of the week containing [date]. */
 fun weekStart(date: LocalDate): LocalDate = date.with(DayOfWeek.MONDAY)
 
+/** Runs finished from [weekStart] (a Monday) through the following Sunday; later or earlier dates are ignored. */
+fun List<HistoryEntry>.countInWeek(weekStart: LocalDate, zone: ZoneId = ZoneId.systemDefault()): Int =
+    count { it.date(zone) in weekStart..weekStart.plusDays(6) }
+
 /** Device-local run log, kept in its own file so it is not touched by import/export or "replace everything". */
 object History {
     private const val MAX = 1000
