@@ -57,48 +57,80 @@ class Flattened(val steps: List<Step>, val capped: Boolean)
 /** Expand a sequence into the flat ordered list of steps (series unrolled), at most [MAX_STEPS]. */
 fun AppData.flatten(seqId: String): List<Step> = flattenCapped(seqId).steps
 
+/** Deepest nesting of series followed when expanding; deeper is cut and reported as capped. */
+const val MAX_DEPTH = 100
+
+private class Frame(val seq: WorkoutSequence, val ctx: List<String>) {
+    var item = 0
+    var rep = 1
+}
+
+/** Iterative (explicit stack), so deeply nested sequences cannot overflow the call stack. */
 fun AppData.flattenCapped(seqId: String): Flattened {
     val out = mutableListOf<Step>()
     var capped = false
     fun add(step: Step) {
         if (out.size >= MAX_STEPS) capped = true else out += step
     }
-    fun walk(id: String, ctx: List<String>, stack: Set<String>) {
-        if (id in stack || capped) return // cycle guard + size cap
-        val seq = sequence(id) ?: return
-        for (item in seq.items) {
-            if (capped) return
-            when (item) {
-                is TimerItem -> timer(item.timerId)?.let {
-                    add(Step(it.name, it.color, it.seconds, ctx.joinToString(" · ")))
+    val stack = ArrayDeque<Frame>()
+    val onPath = HashSet<String>() // ids currently being expanded: cycle guard
+    fun push(seq: WorkoutSequence, ctx: List<String>) {
+        if (seq.id in onPath) return
+        if (stack.size >= MAX_DEPTH) { capped = true; return }
+        onPath += seq.id
+        stack.addLast(Frame(seq, ctx))
+    }
+    sequence(seqId)?.let { push(it, emptyList()) }
+    while (stack.isNotEmpty() && !capped) {
+        val f = stack.last()
+        if (f.item >= f.seq.items.size) {
+            stack.removeLast()
+            onPath -= f.seq.id
+            continue
+        }
+        when (val item = f.seq.items[f.item]) {
+            is TimerItem -> {
+                timer(item.timerId)?.let { add(Step(it.name, it.color, it.seconds, f.ctx.joinToString(" · "))) }
+                f.item++
+            }
+            is TimerSerieItem -> {
+                val t = timer(item.timerId)
+                if (t == null || f.rep > item.times) {
+                    f.item++; f.rep = 1
+                } else {
+                    add(Step(t.name, t.color, t.seconds, (f.ctx + "${t.name} ${f.rep}/${item.times}").joinToString(" · ")))
+                    f.rep++
                 }
-                is TimerSerieItem -> timer(item.timerId)?.let {
-                    for (r in 1..item.times) {
-                        if (capped) return
-                        add(Step(it.name, it.color, it.seconds, (ctx + "${it.name} $r/${item.times}").joinToString(" · ")))
-                    }
-                }
-                is SerieItem -> {
-                    val sub = sequence(item.sequenceId) ?: continue
-                    for (r in 1..item.times) {
-                        if (capped) return
-                        walk(sub.id, ctx + "${sub.name} $r/${item.times}", stack + id)
-                    }
+            }
+            is SerieItem -> {
+                val sub = sequence(item.sequenceId)
+                if (sub == null || f.rep > item.times) {
+                    f.item++; f.rep = 1
+                } else {
+                    val r = f.rep++
+                    push(sub, f.ctx + "${sub.name} $r/${item.times}")
                 }
             }
         }
     }
-    walk(seqId, emptyList(), emptySet())
     return Flattened(out, capped)
 }
 
-/** True if sequence [parent] contains [target] anywhere in its series tree. */
-fun AppData.dependsOn(parent: String, target: String, seen: MutableSet<String> = mutableSetOf()): Boolean {
-    if (!seen.add(parent)) return false
-    val seq = sequence(parent) ?: return false
-    return seq.items.any {
-        it is SerieItem && (it.sequenceId == target || dependsOn(it.sequenceId, target, seen))
+/** True if sequence [parent] contains [target] anywhere in its series tree (iterative, any depth). */
+fun AppData.dependsOn(parent: String, target: String): Boolean {
+    val seen = HashSet<String>()
+    val todo = ArrayDeque<String>()
+    todo.addLast(parent)
+    while (todo.isNotEmpty()) {
+        val id = todo.removeLast()
+        if (!seen.add(id)) continue
+        for (item in sequence(id)?.items.orEmpty()) {
+            if (item !is SerieItem) continue
+            if (item.sequenceId == target) return true
+            todo.addLast(item.sequenceId)
+        }
     }
+    return false
 }
 
 /** Sequences that can be added as a serie inside [seqId] without creating a loop. */

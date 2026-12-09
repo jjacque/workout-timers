@@ -59,4 +59,44 @@ class ModelTest {
         assertEquals(MAX_STEPS, over.steps.size)
         assertTrue(over.capped)
     }
+
+    private fun chain(n: Int): Pair<AppData, List<WorkoutSequence>> {
+        val t = TimerDef(name = "T", color = Palette[0], seconds = 1)
+        // S0 -> S1 -> ... -> S(n-1), each a one-item serie; the last holds a timer.
+        val seqs = (0 until n).map { i ->
+            WorkoutSequence(id = "s$i", name = "S$i", items = listOf(if (i == n - 1) TimerItem(t.id) else SerieItem("s${i + 1}", 1)))
+        }
+        return AppData(listOf(t), seqs) to seqs
+    }
+
+    @Test
+    fun deepChainDoesNotOverflowTheStack() {
+        val (d, seqs) = chain(50_000)
+        val res = d.flattenCapped(seqs[0].id) // would be a StackOverflowError with recursion
+        assertTrue(res.capped) // nesting deeper than MAX_DEPTH is cut
+        assertEquals(0, res.steps.size)
+    }
+
+    @Test
+    fun chainWithinDepthLimitExpandsFully() {
+        val (d, seqs) = chain(MAX_DEPTH)
+        val res = d.flattenCapped(seqs[0].id)
+        assertEquals(1, res.steps.size)
+        assertFalse(res.capped)
+    }
+
+    @Test
+    fun dependsOnWorksOnDeepChains() {
+        val (d, seqs) = chain(50_000)
+        assertTrue(d.dependsOn(seqs[0].id, seqs.last().id))
+        assertFalse(d.dependsOn(seqs.last().id, seqs[0].id))
+    }
+
+    @Test
+    fun eligibleSeriesRejectsLoops() {
+        val (d, seqs) = chain(200)
+        // s0 already contains the last one, so putting s0 inside it would loop.
+        assertFalse(d.eligibleSeries(seqs.last().id).any { it.id == seqs[0].id })
+        assertTrue(d.eligibleSeries(seqs[0].id).any { it.id == seqs.last().id })
+    }
 }
