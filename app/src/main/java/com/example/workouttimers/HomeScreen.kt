@@ -103,7 +103,7 @@ fun HomeScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Workout Timers") },
+                title = { Text("Simple Workout Timers Manager") },
                 actions = {
                     Box {
                         IconButton(onClick = { topMenu = true }) {
@@ -127,7 +127,7 @@ fun HomeScreen(
                                     val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
                                     val send = Intent(Intent.ACTION_SEND).apply {
                                         type = "application/yaml"
-                                        putExtra(Intent.EXTRA_SUBJECT, "Workout Timers")
+                                        putExtra(Intent.EXTRA_SUBJECT, "Simple Workout Timers Manager")
                                         putExtra(Intent.EXTRA_STREAM, uri)
                                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                     }

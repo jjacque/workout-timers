@@ -33,7 +33,7 @@ object Yaml {
         val tid = d.timers.mapIndexed { i, t -> t.id to "t${i + 1}" }.toMap()
         val sid = d.sequences.mapIndexed { i, s -> s.id to "s${i + 1}" }.toMap()
         val sb = StringBuilder()
-        sb.append("# Workout Timers export\nversion: 1\n")
+        sb.append("# Simple Workout Timers Manager export\nversion: 1\n")
         if (d.timers.isEmpty()) sb.append("timers: []\n") else sb.append("timers:\n")
         for (t in d.timers) {
             sb.append("  - id: ${tid[t.id]}\n")
@@ -82,7 +82,7 @@ object Yaml {
         } catch (e: Exception) {
             throw IllegalArgumentException("Cannot parse YAML")
         }
-        val root = parsed as? Map<*, *> ?: throw IllegalArgumentException("Not a Workout Timers file")
+        val root = parsed as? Map<*, *> ?: throw IllegalArgumentException("Not a Simple Workout Timers Manager file")
 
         val timerIds = mutableMapOf<String, String>()
         val timers = list(root["timers"]).mapNotNull { e ->

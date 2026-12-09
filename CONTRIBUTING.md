@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for your interest in Workout Timers! Bug reports, ideas and pull requests are welcome.
+Thanks for your interest in Simple Workout Timers Manager! Bug reports, ideas and pull requests are welcome.
 
 ## Reporting bugs and ideas
 
