@@ -4,9 +4,7 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 import android.util.Log
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateMapOf
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.Executors
@@ -122,8 +120,8 @@ class Store(context: Context) {
 object DiskWriter {
     private val executor = Executors.newSingleThreadExecutor { r -> Thread(r, "disk-writer").apply { isDaemon = false } }
 
-    /** Message of the last failed write, null after a successful one. The UI shows it and clears it. */
-    var error by mutableStateOf<String?>(null)
+    /** Failed writes by file name. A success clears only that file's entry; the UI shows and removes them. */
+    val errors = mutableStateMapOf<String, String>()
 
     fun write(target: File, text: String) {
         executor.execute {
@@ -133,10 +131,10 @@ object DiskWriter {
                 } catch (e: Exception) {
                     writeAtomically(target, text) // one retry (e.g. transient I/O error)
                 }
-                if (error != null && target.name == "data.json") error = null
+                errors.remove(target.name)
             } catch (e: Exception) {
                 Log.e("DiskWriter", "Could not write ${target.name}", e)
-                error = "${target.name}: ${e.javaClass.simpleName}" // full details are in the log
+                errors[target.name] = e.javaClass.simpleName // full details are in the log
             }
         }
     }
