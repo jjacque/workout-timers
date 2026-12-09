@@ -100,11 +100,11 @@ fun HomeScreen(
     fun toast(msg: String) = Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
 
     // A background write failed (disk full, read-only...): say so instead of pretending it was saved.
-    val saveError = DiskWriter.error
-    LaunchedEffect(saveError) {
-        if (saveError != null) {
-            toast("Could not save changes ($saveError). They may be lost when the app closes.")
-            DiskWriter.error = null
+    val saveErrors = DiskWriter.errors.toMap()
+    LaunchedEffect(saveErrors) {
+        if (saveErrors.isNotEmpty()) {
+            toast("Could not save " + saveErrors.entries.joinToString { "${it.key} (${it.value})" } + ". Changes may be lost when the app closes.")
+            saveErrors.forEach { (k, v) -> DiskWriter.errors.remove(k, v) }
         }
     }
 
