@@ -1,4 +1,4 @@
-# Workout Timers
+# Simple Workout Timers Manager
 
 Android app (Kotlin, Jetpack Compose, min SDK 26).
 
