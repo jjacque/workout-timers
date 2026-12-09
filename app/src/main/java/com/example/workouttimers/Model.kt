@@ -45,25 +45,32 @@ data class Step(val name: String, val color: Long, val seconds: Int, val context
 fun AppData.timer(id: String) = timers.firstOrNull { it.id == id }
 fun AppData.sequence(id: String) = sequences.firstOrNull { it.id == id }
 
-/** Expand a sequence into the flat ordered list of steps (series unrolled). */
+/** Upper bound on the steps of one run: nested series (99 x 99 x ...) could otherwise explode. */
+const val MAX_STEPS = 5000
+
+fun stepCountText(n: Int) = if (n >= MAX_STEPS) "$n+ steps" else "$n steps"
+
+/** Expand a sequence into the flat ordered list of steps (series unrolled), at most [MAX_STEPS]. */
 fun AppData.flatten(seqId: String): List<Step> {
     val out = mutableListOf<Step>()
     fun walk(id: String, ctx: List<String>, stack: Set<String>) {
-        if (id in stack) return // cycle guard
+        if (id in stack || out.size >= MAX_STEPS) return // cycle guard + size cap
         val seq = sequence(id) ?: return
         for (item in seq.items) {
             when (item) {
                 is TimerItem -> timer(item.timerId)?.let {
-                    out += Step(it.name, it.color, it.seconds, ctx.joinToString(" · "))
+                    if (out.size < MAX_STEPS) out += Step(it.name, it.color, it.seconds, ctx.joinToString(" · "))
                 }
                 is TimerSerieItem -> timer(item.timerId)?.let {
                     for (r in 1..item.times) {
+                        if (out.size >= MAX_STEPS) return
                         out += Step(it.name, it.color, it.seconds, (ctx + "${it.name} $r/${item.times}").joinToString(" · "))
                     }
                 }
                 is SerieItem -> {
                     val sub = sequence(item.sequenceId) ?: continue
                     for (r in 1..item.times) {
+                        if (out.size >= MAX_STEPS) return
                         walk(sub.id, ctx + "${sub.name} $r/${item.times}", stack + id)
                     }
                 }

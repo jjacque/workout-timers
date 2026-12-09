@@ -1,0 +1,43 @@
+package com.example.workouttimers
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ModelTest {
+    @Test
+    fun flattenCapsNestedSeries() {
+        val t = TimerDef(name = "T", color = Palette[0], seconds = 1)
+        val a = WorkoutSequence(name = "A", items = listOf(TimerSerieItem(t.id, 99)))
+        val b = WorkoutSequence(name = "B", items = listOf(SerieItem(a.id, 99)))
+        val c = WorkoutSequence(name = "C", items = listOf(SerieItem(b.id, 99))) // 970,299 steps uncapped
+        val d = AppData(listOf(t), listOf(a, b, c))
+        val start = System.nanoTime()
+        val steps = d.flatten(c.id)
+        assertEquals(MAX_STEPS, steps.size)
+        assertTrue("flatten too slow", (System.nanoTime() - start) / 1_000_000 < 2000)
+    }
+
+    @Test
+    fun flattenSmallSequenceIsUntouched() {
+        val t = TimerDef(name = "T", color = Palette[0], seconds = 5)
+        val s = WorkoutSequence(name = "S", items = listOf(TimerItem(t.id), TimerSerieItem(t.id, 3)))
+        assertEquals(4, AppData(listOf(t), listOf(s)).flatten(s.id).size)
+    }
+
+    @Test
+    fun stepCountTextMarksTheCap() {
+        assertEquals("4 steps", stepCountText(4))
+        assertEquals("5000+ steps", stepCountText(MAX_STEPS))
+    }
+
+    @Test
+    fun skippedRunsDoNotCount() {
+        assertTrue(countsAsCompleted(100, 100))
+        assertTrue(countsAsCompleted(100, 50))
+        assertFalse(countsAsCompleted(100, 49))
+        assertFalse(countsAsCompleted(100, 0)) // Next pressed through every step
+        assertFalse(countsAsCompleted(0, 0))
+    }
+}
