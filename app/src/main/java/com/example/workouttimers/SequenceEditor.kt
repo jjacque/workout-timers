@@ -63,7 +63,7 @@ fun SequenceEditor(
     vm: AppViewModel,
     initial: WorkoutSequence,
     onClose: () -> Unit,
-    onRun: (List<Step>) -> Unit,
+    onRun: (WorkoutSequence, List<Step>) -> Unit,
 ) {
     var draft by remember { mutableStateOf(initial) }
     var picker by remember { mutableIntStateOf(PICK_NONE) }
@@ -96,7 +96,7 @@ fun SequenceEditor(
             ) {
                 OutlinedButton(onClick = { picker = PICK_TIMER }, modifier = Modifier.weight(1f)) { Text("+ Timer") }
                 OutlinedButton(onClick = { picker = PICK_SERIE }, modifier = Modifier.weight(1f)) { Text("+ Serie") }
-                Button(onClick = { onRun(steps) }, enabled = steps.isNotEmpty(), modifier = Modifier.weight(1f)) {
+                Button(onClick = { onRun(draft, steps) }, enabled = steps.isNotEmpty(), modifier = Modifier.weight(1f)) {
                     Text("Start")
                 }
             }

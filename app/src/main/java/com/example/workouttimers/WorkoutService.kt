@@ -38,9 +38,13 @@ object RunState {
     var paused by mutableStateOf(false)
     var finished by mutableStateOf(false)
     var active by mutableStateOf(false)
+    var sequenceId = ""
+    var sequenceName = ""
 
-    fun begin(newSteps: List<Step>) {
+    fun begin(newSteps: List<Step>, id: String, name: String) {
         steps = newSteps
+        sequenceId = id
+        sequenceName = name
         paused = false
         finished = false
         active = true
@@ -150,6 +154,13 @@ class WorkoutService : Service() {
     }
 
     private fun finishRun() {
+        History.add(
+            this,
+            HistoryEntry(
+                RunState.sequenceId, RunState.sequenceName,
+                System.currentTimeMillis(), RunState.steps.sumOf { it.seconds },
+            ),
+        )
         releaseLock()
         stopForeground(STOP_FOREGROUND_DETACH)
         notifyNow() // replaces the ongoing notification with a dismissible "Finished" one
@@ -234,8 +245,8 @@ class WorkoutService : Service() {
         const val ACTION_STOP = "com.example.workouttimers.STOP"
 
         /** Begin (or restart) a run. Call from a visible activity. */
-        fun start(context: Context, steps: List<Step>) {
-            RunState.begin(steps)
+        fun start(context: Context, steps: List<Step>, sequenceId: String = RunState.sequenceId, sequenceName: String = RunState.sequenceName) {
+            RunState.begin(steps, sequenceId, sequenceName)
             context.startForegroundService(Intent(context, WorkoutService::class.java))
         }
 
