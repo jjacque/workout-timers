@@ -110,7 +110,8 @@ fun HomeScreen(
     // Document I/O runs in the ViewModel (off the main thread, and it survives leaving this screen).
     val pendingImport = vm.pendingImport
     LaunchedEffect(Unit) {
-        if (vm.recovered) toast("Saved data was unreadable: sample data loaded. The old file is kept as data.json.bad.")
+        if (vm.backupFailed) toast("Saved data was unreadable and could not be backed up: changes will not be saved this session.")
+        else if (vm.recovered) toast("Saved data was unreadable: sample data loaded. The old file is kept as data.json.bad*.")
     }
     LaunchedEffect(vm.message) {
         vm.message?.let { toast(it); vm.message = null }

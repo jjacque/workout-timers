@@ -18,17 +18,26 @@ class Store(context: Context) {
     var recovered = false
         private set
 
+    /** True when [recovered] and the unreadable file could not be copied aside: saves are then skipped. */
+    var backupFailed = false
+        private set
+
     fun load(): AppData = try {
         if (file.exists()) parse(file.readText()) else seed()
     } catch (e: Exception) {
         // Unreadable file: keep it aside, otherwise the next save would overwrite it with seed data.
-        runCatching { file.copyTo(File(file.parentFile, "data.json.bad"), overwrite = true) }
+        // A stale, unwritable data.json.bad falls back to a timestamped name; if even that fails, saving
+        // is disabled for this session so the only copy of the user's data is never overwritten.
+        val kept = runCatching { file.copyTo(File(file.parentFile, "data.json.bad"), overwrite = true) }.isSuccess ||
+            runCatching { file.copyTo(File(file.parentFile, "data.json.bad.${System.currentTimeMillis()}")) }.isSuccess
+        backupFailed = !kept
         recovered = true
         seed()
     }
 
     /** Serialized here, written on a background thread (in order), so edits never block the UI. */
     fun save(data: AppData) {
+        if (backupFailed) return
         val json = toJson(data)
         DiskWriter.write(file, json)
     }
