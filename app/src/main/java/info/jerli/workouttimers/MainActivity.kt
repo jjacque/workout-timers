@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -57,8 +58,8 @@ fun App(vm: AppViewModel = viewModel()) {
     var screen by remember { mutableStateOf<Screen>(if (RunState.active) Screen.Run else Screen.Home) }
     fun run(seq: WorkoutSequence, steps: List<Step>) {
         if (steps.isEmpty()) return
-        WorkoutService.start(context, steps, seq.id, seq.name)
-        screen = Screen.Run
+        if (WorkoutService.start(context, steps, seq.id, seq.name)) screen = Screen.Run
+        else Toast.makeText(context, "Could not start the workout", Toast.LENGTH_LONG).show()
     }
     when (val s = screen) {
         Screen.Home -> HomeScreen(

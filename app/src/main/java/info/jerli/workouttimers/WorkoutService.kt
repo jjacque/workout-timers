@@ -267,9 +267,15 @@ class WorkoutService : Service() {
         const val ACTION_STOP = "info.jerli.workouttimers.STOP"
 
         /** Begin (or restart) a run. Call from a visible activity. */
-        fun start(context: Context, steps: List<Step>, sequenceId: String = RunState.sequenceId, sequenceName: String = RunState.sequenceName) {
+        fun start(context: Context, steps: List<Step>, sequenceId: String = RunState.sequenceId, sequenceName: String = RunState.sequenceName): Boolean {
             RunState.begin(steps, sequenceId, sequenceName)
-            context.startForegroundService(Intent(context, WorkoutService::class.java))
+            return try {
+                context.startForegroundService(Intent(context, WorkoutService::class.java))
+                true
+            } catch (e: RuntimeException) { // e.g. not allowed to start a foreground service right now
+                RunState.active = false
+                false
+            }
         }
 
         fun send(context: Context, action: String) {
