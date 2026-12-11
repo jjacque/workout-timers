@@ -126,7 +126,8 @@ class WorkoutService : Service() {
                 acquire(6 * 60 * 60 * 1000L)
             }
         }
-        if (tone == null) tone = ToneGenerator(AudioManager.STREAM_ALARM, 90)
+        // The constructor throws when audio resources are unavailable: run silently rather than crash.
+        if (tone == null) tone = runCatching { ToneGenerator(AudioManager.STREAM_ALARM, 90) }.getOrNull()
         job?.cancel()
         job = scope.launch { loop() }
     }
