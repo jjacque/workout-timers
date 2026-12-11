@@ -20,6 +20,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The saved file was unreadable and sample data was loaded; the old file is kept as data.json.bad. */
     val recovered: Boolean get() = store.recovered
+    val backupFailed: Boolean get() = store.backupFailed
 
     /** Parsed file waiting for the user to choose "add" or "replace". */
     var pendingImport by mutableStateOf<AppData?>(null)
