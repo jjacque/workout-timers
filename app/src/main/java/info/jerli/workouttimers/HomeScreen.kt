@@ -49,15 +49,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -82,7 +78,6 @@ fun HomeScreen(
     val context = LocalContext.current
     var tab by rememberSaveable { mutableIntStateOf(0) } // 0 = Sequences, 1 = Timers
     var pendingDelete by remember { mutableStateOf<Any?>(null) }
-    var pendingImport by remember { mutableStateOf<AppData?>(null) }
     var topMenu by remember { mutableStateOf(false) }
     var addToDay by remember { mutableStateOf<Int?>(null) }
     var newLabel by remember { mutableStateOf("") }
@@ -112,49 +107,21 @@ fun HomeScreen(
         }
     }
 
-    // File I/O runs off the main thread: a slow or cloud-backed provider must not freeze the UI.
-    val scope = rememberCoroutineScope()
+    // Document I/O runs in the ViewModel (off the main thread, and it survives leaving this screen).
+    val pendingImport = vm.pendingImport
     LaunchedEffect(Unit) {
         if (vm.recovered) toast("Saved data was unreadable: sample data loaded. The old file is kept as data.json.bad.")
+    }
+    LaunchedEffect(vm.message) {
+        vm.message?.let { toast(it); vm.message = null }
     }
 
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/yaml")
-    ) { uri ->
-        if (uri != null) {
-            val bytes = Yaml.export(vm.data).toByteArray()
-            scope.launch {
-                runCatching {
-                    withContext(Dispatchers.IO) {
-                        // "wt" truncates: with plain "w" some providers keep the tail of a longer old file.
-                        context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(bytes) }
-                    }
-                    toast("Exported")
-                }.onFailure { toast("Export failed: ${it.message}") }
-            }
-        }
-    }
+    ) { uri -> if (uri != null) vm.exportTo(uri) }
     val importLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) scope.launch {
-            runCatching {
-                pendingImport = withContext(Dispatchers.IO) {
-                    val buf = ByteArray(MAX_IMPORT_BYTES + 1)
-                    var n = 0
-                    context.contentResolver.openInputStream(uri)!!.use { input ->
-                        while (n < buf.size) {
-                            val r = input.read(buf, n, buf.size - n)
-                            if (r < 0) break
-                            n += r
-                        }
-                    }
-                    if (n > MAX_IMPORT_BYTES) throw IllegalArgumentException("File too large (max 5 MB)")
-                    Yaml.parseExport(String(buf, 0, n, Charsets.UTF_8))
-                }
-            }.onFailure { toast("Import failed: ${it.message}") }
-        }
-    }
+    ) { uri -> if (uri != null) vm.importFrom(uri) }
 
     Scaffold(
         topBar = {
@@ -439,23 +406,23 @@ fun HomeScreen(
 
     pendingImport?.let { imp ->
         AlertDialog(
-            onDismissRequest = { pendingImport = null },
+            onDismissRequest = { vm.pendingImport = null },
             title = { Text("Import") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Found ${imp.timers.size} timers and ${imp.sequences.size} sequences.")
                     Button(
-                        onClick = { vm.importData(imp, replace = false); pendingImport = null },
+                        onClick = { vm.importData(imp, replace = false); vm.pendingImport = null },
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text("Add to existing") }
                     OutlinedButton(
-                        onClick = { vm.importData(imp, replace = true); pendingImport = null },
+                        onClick = { vm.importData(imp, replace = true); vm.pendingImport = null },
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text("Replace everything") }
                 }
             },
             confirmButton = {},
-            dismissButton = { TextButton(onClick = { pendingImport = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { vm.pendingImport = null }) { Text("Cancel") } },
         )
     }
 }
@@ -517,6 +484,3 @@ private fun HistoryDialog(entries: List<HistoryEntry>, onClear: () -> Unit, onDi
         dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancel") } },
     )
 }
-
-/** Largest YAML file accepted on import. */
-private const val MAX_IMPORT_BYTES = 5 * 1024 * 1024
