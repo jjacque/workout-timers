@@ -28,10 +28,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var message by mutableStateOf<String?>(null)
 
     fun exportTo(uri: Uri) {
-        val bytes = Yaml.export(data).toByteArray()
+        val snapshot = data // immutable; serialized off the main thread
         viewModelScope.launch {
             message = try {
                 withContext(Dispatchers.IO) {
+                    val bytes = Yaml.export(snapshot).toByteArray()
                     // "wt" truncates: with plain "w" some providers keep the tail of a longer old file.
                     getApplication<Application>().contentResolver.openOutputStream(uri, "wt")!!.use { it.write(bytes) }
                 }
