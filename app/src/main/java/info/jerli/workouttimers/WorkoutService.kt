@@ -316,12 +316,13 @@ class WorkoutService : Service() {
 
         /** Begin (or restart) a run. Call from a visible activity. */
         fun start(context: Context, steps: List<Step>, sequenceId: String = RunState.sequenceId, sequenceName: String = RunState.sequenceName): Boolean {
-            RunState.begin(steps, sequenceId, sequenceName)
+            // Start the service first: delivery is queued on the main thread, so begin() below still runs
+            // before onStartCommand, and a failure leaves RunState (e.g. the finished screen) untouched.
             return try {
                 context.startForegroundService(Intent(context, WorkoutService::class.java))
+                RunState.begin(steps, sequenceId, sequenceName)
                 true
             } catch (e: RuntimeException) { // e.g. not allowed to start a foreground service right now
-                RunState.active = false
                 false
             }
         }

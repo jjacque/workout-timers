@@ -1,5 +1,6 @@
 package info.jerli.workouttimers
 
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -96,7 +97,11 @@ fun RunScreen(onExit: () -> Unit) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (finished) {
                 Button(
-                    onClick = { WorkoutService.start(context, steps) },
+                    onClick = {
+                        if (!WorkoutService.start(context, steps)) {
+                            Toast.makeText(context, "Could not restart the workout", Toast.LENGTH_LONG).show()
+                        }
+                    },
                     colors = buttonColors, modifier = Modifier.weight(1f),
                 ) { Text("Restart", fontSize = 18.sp) }
                 Button(onClick = ::exit, colors = buttonColors, modifier = Modifier.weight(1f)) {
