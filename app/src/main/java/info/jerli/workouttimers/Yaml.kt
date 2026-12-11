@@ -91,7 +91,7 @@ object Yaml {
             val t = TimerDef(
                 name = (m["name"] as? String)?.ifBlank { null } ?: "Timer",
                 color = parseColor(m["color"] as? String),
-                seconds = (m["seconds"] as? String)?.toIntOrNull()?.coerceIn(1, MAX_TIMER_SECONDS) ?: 30,
+                seconds = (m["seconds"] as? String)?.toIntOrNull()?.let(::clampTimerSeconds) ?: 30,
             )
             timerIds[fileId] = t.id
             t
