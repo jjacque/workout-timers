@@ -5,6 +5,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
+import android.net.Uri
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.UUID
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
@@ -15,6 +20,49 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The saved file was unreadable and sample data was loaded; the old file is kept as data.json.bad. */
     val recovered: Boolean get() = store.recovered
+
+    /** Parsed file waiting for the user to choose "add" or "replace". */
+    var pendingImport by mutableStateOf<AppData?>(null)
+
+    /** One-shot message for the UI (shown as a toast, then cleared). */
+    var message by mutableStateOf<String?>(null)
+
+    fun exportTo(uri: Uri) {
+        val bytes = Yaml.export(data).toByteArray()
+        viewModelScope.launch {
+            message = try {
+                withContext(Dispatchers.IO) {
+                    // "wt" truncates: with plain "w" some providers keep the tail of a longer old file.
+                    getApplication<Application>().contentResolver.openOutputStream(uri, "wt")!!.use { it.write(bytes) }
+                }
+                "Exported"
+            } catch (e: Exception) {
+                "Export failed: ${e.message}"
+            }
+        }
+    }
+
+    fun importFrom(uri: Uri) {
+        viewModelScope.launch {
+            try {
+                pendingImport = withContext(Dispatchers.IO) {
+                    val buf = ByteArray(MAX_IMPORT_BYTES + 1)
+                    var n = 0
+                    getApplication<Application>().contentResolver.openInputStream(uri)!!.use { input ->
+                        while (n < buf.size) {
+                            val r = input.read(buf, n, buf.size - n)
+                            if (r < 0) break
+                            n += r
+                        }
+                    }
+                    if (n > MAX_IMPORT_BYTES) throw IllegalArgumentException("File too large (max 5 MB)")
+                    Yaml.parseExport(String(buf, 0, n, Charsets.UTF_8))
+                }
+            } catch (e: Exception) {
+                message = "Import failed: ${e.message}"
+            }
+        }
+    }
 
     private fun update(f: (AppData) -> AppData) {
         data = f(data)
@@ -91,3 +139,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         })
     }
 }
+
+/** Largest YAML file accepted on import. */
+private const val MAX_IMPORT_BYTES = 5 * 1024 * 1024
