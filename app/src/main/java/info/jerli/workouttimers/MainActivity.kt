@@ -22,6 +22,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 sealed interface Screen {
     data object Home : Screen
@@ -53,7 +55,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun App(vm: AppViewModel = viewModel()) {
     val context = LocalContext.current
-    LaunchedEffect(Unit) { History.load(context) }
+    LaunchedEffect(Unit) { withContext(Dispatchers.IO) { History.load(context) } } // file read off the main thread
     // Reopening the app (e.g. from the notification) while a run is active returns to it.
     var screen by remember { mutableStateOf<Screen>(if (RunState.active) Screen.Run else Screen.Home) }
     fun run(seq: WorkoutSequence, steps: List<Step>) {

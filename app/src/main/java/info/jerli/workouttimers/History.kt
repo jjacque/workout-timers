@@ -80,11 +80,11 @@ object History {
     @Synchronized
     fun load(context: Context) {
         if (loaded) return
-        loaded = true
         entries = runCatching {
             val f = File(context.filesDir, FILE)
             if (!f.exists()) emptyList() else parse(f.readText())
         }.getOrDefault(emptyList())
+        loaded = true // after the assignment: add() is synchronized too, so it never sees a half-loaded list
     }
 
     @Synchronized
