@@ -99,7 +99,8 @@ class Store(context: Context) {
                                 when (io.getString("type")) {
                                     "timer" -> TimerItem(io.getString("timerId"))
                                     "timerSerie" -> TimerSerieItem(io.getString("timerId"), io.getInt("times").coerceIn(1, 99))
-                                    else -> SerieItem(io.getString("sequenceId"), io.getInt("times").coerceIn(1, 99))
+                                    "serie" -> SerieItem(io.getString("sequenceId"), io.getInt("times").coerceIn(1, 99))
+                                    else -> error("unknown item type") // dropped by runCatching, not guessed as a series
                                 }
                             }.getOrNull()
                         }
