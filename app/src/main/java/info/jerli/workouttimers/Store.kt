@@ -6,6 +6,7 @@ import org.json.JSONObject
 import android.util.Log
 import androidx.compose.runtime.mutableStateMapOf
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.util.concurrent.Executors
 
@@ -141,7 +142,11 @@ object DiskWriter {
 
     private fun writeAtomically(target: File, text: String) {
         val tmp = File(target.parentFile, target.name + ".tmp")
-        tmp.writeText(text)
+        // Sync to disk before the rename: otherwise a crash or power loss can leave an empty file.
+        FileOutputStream(tmp).use { out ->
+            out.write(text.toByteArray())
+            out.fd.sync()
+        }
         if (!tmp.renameTo(target)) throw IOException("rename of ${tmp.name} failed")
     }
 }
