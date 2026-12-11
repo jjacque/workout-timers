@@ -55,6 +55,11 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun App(vm: AppViewModel = viewModel()) {
     val context = LocalContext.current
+    LaunchedEffect(Unit) {
+        if (RunMarker.consumeInterrupted(context)) {
+            Toast.makeText(context, "The previous workout was interrupted: the system closed the app.", Toast.LENGTH_LONG).show()
+        }
+    }
     LaunchedEffect(Unit) { withContext(Dispatchers.IO) { History.load(context) } } // file read off the main thread
     // Reopening the app (e.g. from the notification) while a run is active returns to it.
     var screen by remember { mutableStateOf<Screen>(if (RunState.active) Screen.Run else Screen.Home) }

@@ -68,6 +68,23 @@ object RunState {
     }
 }
 
+/**
+ * Marker file present while a run is in progress. If the process is killed (e.g. by HyperOS) the
+ * marker survives, so the next launch can tell the user the workout was interrupted.
+ */
+object RunMarker {
+    private fun file(context: Context) = java.io.File(context.filesDir, "run.active")
+    fun set(context: Context) { runCatching { file(context).createNewFile() } }
+    fun clear(context: Context) { runCatching { file(context).delete() } }
+
+    /** True (and clears the marker) if a previous run ended without finishing or being stopped. */
+    fun consumeInterrupted(context: Context): Boolean {
+        if (RunState.active) return false
+        val f = file(context)
+        return f.exists().also { if (it) runCatching { f.delete() } }
+    }
+}
+
 /** Foreground service: keeps the workout ticking (and beeping) with screen off or app in background. */
 class WorkoutService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -128,6 +145,7 @@ class WorkoutService : Service() {
         }
         // The constructor throws when audio resources are unavailable: run silently rather than crash.
         if (tone == null) tone = runCatching { ToneGenerator(AudioManager.STREAM_ALARM, 90) }.getOrNull()
+        RunMarker.set(this)
         job?.cancel()
         job = scope.launch { loop() }
     }
@@ -184,6 +202,7 @@ class WorkoutService : Service() {
             History.add(this, HistoryEntry(RunState.sequenceId, RunState.sequenceName, System.currentTimeMillis(), played))
         }
         releaseLock()
+        RunMarker.clear(this)
         stopForeground(STOP_FOREGROUND_DETACH)
         notifyNow() // replaces the ongoing notification with a dismissible "Finished" one
         stopSelf()
@@ -192,6 +211,7 @@ class WorkoutService : Service() {
     private fun stopRun() {
         job?.cancel()
         releaseLock()
+        RunMarker.clear(this)
         RunState.active = false
         stopForeground(STOP_FOREGROUND_REMOVE)
         (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).cancel(NOTIF_ID)

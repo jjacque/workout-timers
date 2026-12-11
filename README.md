@@ -98,6 +98,9 @@ HyperOS kills background apps aggressively. For reliable screen-off timing: Sett
 Workout Timers > Battery saver = **No restrictions**, enable **Autostart**, and lock the app in
 the recents screen. Allow notifications.
 
+If the system kills the app during a workout anyway, the run cannot be resumed; the next launch
+shows a message that the previous workout was interrupted.
+
 ## Build
 
 Open this folder in Android Studio (Koala or newer) and Run. Or from CLI with an Android SDK
