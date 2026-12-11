@@ -38,6 +38,9 @@ object RunState {
     var paused by mutableStateOf(false)
     var finished by mutableStateOf(false)
     var active by mutableStateOf(false)
+
+    /** Set by the service when startForeground() failed after start() had already returned true. */
+    var startFailed by mutableStateOf(false)
     var sequenceId = ""
     var sequenceName = ""
 
@@ -51,6 +54,7 @@ object RunState {
         elapsedMs = 0L
         paused = false
         finished = false
+        startFailed = false
         active = true
         index = 0
         remainingMs = newSteps.firstOrNull()?.seconds?.times(1000L) ?: 0L
@@ -128,10 +132,18 @@ class WorkoutService : Service() {
         createChannel()
         val n = buildNotification()
         // startForegroundService() requires startForeground() promptly, even if we stop right after.
-        if (Build.VERSION.SDK_INT >= 34) {
-            startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-        } else {
-            startForeground(NOTIF_ID, n)
+        try {
+            if (Build.VERSION.SDK_INT >= 34) {
+                startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+            } else {
+                startForeground(NOTIF_ID, n)
+            }
+        } catch (e: RuntimeException) {
+            // start() already returned true (it can only see the enqueue): tell the UI so it leaves the run screen.
+            RunState.active = false
+            RunState.startFailed = true
+            stopSelf()
+            return
         }
         if (RunState.steps.isEmpty()) {
             stopRun()

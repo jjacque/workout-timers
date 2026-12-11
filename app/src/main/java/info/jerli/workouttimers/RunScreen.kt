@@ -39,6 +39,15 @@ fun RunScreen(onExit: () -> Unit) {
     val view = LocalView.current
     val s = RunState
 
+    if (s.startFailed) {
+        LaunchedEffect(Unit) {
+            Toast.makeText(context, "Could not start the workout", Toast.LENGTH_LONG).show()
+            s.startFailed = false
+            onExit()
+        }
+        return
+    }
+
     if (s.steps.isEmpty()) {
         LaunchedEffect(Unit) { onExit() }
         return
