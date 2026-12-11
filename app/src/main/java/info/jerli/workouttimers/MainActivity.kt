@@ -57,7 +57,10 @@ fun App(vm: AppViewModel = viewModel()) {
     val context = LocalContext.current
     LaunchedEffect(Unit) {
         if (RunMarker.consumeInterrupted(context)) {
-            Toast.makeText(context, "The previous workout was interrupted: the system closed the app.", Toast.LENGTH_LONG).show()
+            // Notification so it stays visible; toast if notifications are off.
+            if (!WorkoutService.notifyInterrupted(context)) {
+                Toast.makeText(context, "The previous workout was interrupted: the system closed the app.", Toast.LENGTH_LONG).show()
+            }
         }
     }
     LaunchedEffect(Unit) { withContext(Dispatchers.IO) { History.load(context) } } // file read off the main thread

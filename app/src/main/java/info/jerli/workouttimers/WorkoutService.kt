@@ -281,6 +281,34 @@ class WorkoutService : Service() {
     companion object {
         private const val CHANNEL = "workout"
         private const val NOTIF_ID = 1
+        private const val NOTIF_INTERRUPTED_ID = 2
+
+        /**
+         * Notification (kept in the shade) for a run that the system killed. A dead process cannot post
+         * anything, so this is called on the next launch. Returns false if notifications are not allowed.
+         */
+        fun notifyInterrupted(context: Context): Boolean {
+            val nm = context.getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+            if (!nm.areNotificationsEnabled()) return false
+            if (nm.getNotificationChannel(CHANNEL) == null) {
+                nm.createNotificationChannel(NotificationChannel(CHANNEL, "Workout", NotificationManager.IMPORTANCE_LOW))
+            }
+            val open = context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
+                PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_IMMUTABLE)
+            }
+            nm.notify(
+                NOTIF_INTERRUPTED_ID,
+                Notification.Builder(context, CHANNEL)
+                    .setSmallIcon(R.drawable.ic_stat_dumbbell)
+                    .setContentTitle("Workout interrupted")
+                    .setContentText("The system closed the app during your workout. Open it to start again.")
+                    .setContentIntent(open)
+                    .setAutoCancel(true)
+                    .build(),
+            )
+            return true
+        }
+
         const val ACTION_PAUSE = "info.jerli.workouttimers.PAUSE"
         const val ACTION_NEXT = "info.jerli.workouttimers.NEXT"
         const val ACTION_PREV = "info.jerli.workouttimers.PREV"
