@@ -99,6 +99,10 @@ fun HomeScreen(
 
     fun toast(msg: String) = Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
 
+    LaunchedEffect(Unit) {
+        if (vm.recovered) toast("Saved data was unreadable: sample data loaded. The old file is kept as data.json.bad.")
+    }
+
     // A background write failed (disk full, read-only...): say so instead of pretending it was saved.
     val saveErrors = DiskWriter.errors.toMap()
     LaunchedEffect(saveErrors) {

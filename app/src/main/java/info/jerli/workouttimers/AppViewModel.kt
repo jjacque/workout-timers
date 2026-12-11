@@ -13,6 +13,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var data by mutableStateOf(store.load())
         private set
 
+    /** The saved file was unreadable and sample data was loaded; the old file is kept as data.json.bad. */
+    val recovered: Boolean get() = store.recovered
+
     private fun update(f: (AppData) -> AppData) {
         data = f(data)
         store.save(data)

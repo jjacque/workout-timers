@@ -152,6 +152,9 @@ fun <T> List<T>.moved(from: Int, to: Int): List<T> {
 /** Longest timer: 99:59. Same limit in the editor and for YAML import. */
 const val MAX_TIMER_SECONDS = 99 * 60 + 59
 
+/** Keeps a stored or imported duration in the editable range 1..[MAX_TIMER_SECONDS]. */
+fun clampTimerSeconds(s: Int): Int = s.coerceIn(1, MAX_TIMER_SECONDS)
+
 fun fmt(totalSeconds: Int): String = "%d:%02d".format(totalSeconds / 60, totalSeconds % 60)
 
 fun onColor(argb: Long): Color = if (Color(argb).luminance() > 0.5f) Color.Black else Color.White

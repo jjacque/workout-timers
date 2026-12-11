@@ -14,11 +14,16 @@ import java.util.concurrent.Executors
 class Store(context: Context) {
     private val file = File(context.filesDir, "data.json")
 
+    /** True when the saved file could not be read and sample data was loaded instead (a copy is in data.json.bad). */
+    var recovered = false
+        private set
+
     fun load(): AppData = try {
         if (file.exists()) parse(file.readText()) else seed()
     } catch (e: Exception) {
         // Unreadable file: keep it aside, otherwise the next save would overwrite it with seed data.
         runCatching { file.copyTo(File(file.parentFile, "data.json.bad"), overwrite = true) }
+        recovered = true
         seed()
     }
 
@@ -75,25 +80,32 @@ class Store(context: Context) {
     private fun parse(text: String): AppData {
         val root = JSONObject(text)
         val timers = root.getJSONArray("timers").let { a ->
-            (0 until a.length()).map {
-                val o = a.getJSONObject(it)
-                TimerDef(o.getString("id"), o.getString("name"), o.getLong("color"), o.getInt("seconds"))
+            // One damaged entry is skipped instead of discarding the whole file.
+            (0 until a.length()).mapNotNull {
+                runCatching {
+                    val o = a.getJSONObject(it)
+                    TimerDef(o.getString("id"), o.getString("name"), o.getLong("color"), clampTimerSeconds(o.getInt("seconds")))
+                }.getOrNull()
             }
         }
         val seqs = root.getJSONArray("sequences").let { a ->
-            (0 until a.length()).map {
-                val o = a.getJSONObject(it)
-                val items = o.getJSONArray("items").let { ia ->
-                    (0 until ia.length()).map { j ->
-                        val io = ia.getJSONObject(j)
-                        when (io.getString("type")) {
-                            "timer" -> TimerItem(io.getString("timerId"))
-                            "timerSerie" -> TimerSerieItem(io.getString("timerId"), io.getInt("times").coerceIn(1, 99))
-                            else -> SerieItem(io.getString("sequenceId"), io.getInt("times").coerceIn(1, 99))
+            (0 until a.length()).mapNotNull {
+                runCatching {
+                    val o = a.getJSONObject(it)
+                    val items = o.getJSONArray("items").let { ia ->
+                        (0 until ia.length()).mapNotNull { j ->
+                            runCatching {
+                                val io = ia.getJSONObject(j)
+                                when (io.getString("type")) {
+                                    "timer" -> TimerItem(io.getString("timerId"))
+                                    "timerSerie" -> TimerSerieItem(io.getString("timerId"), io.getInt("times").coerceIn(1, 99))
+                                    else -> SerieItem(io.getString("sequenceId"), io.getInt("times").coerceIn(1, 99))
+                                }
+                            }.getOrNull()
                         }
                     }
-                }
-                WorkoutSequence(o.getString("id"), o.getString("name"), items)
+                    WorkoutSequence(o.getString("id"), o.getString("name"), items)
+                }.getOrNull()
             }
         }
         val week = if (root.has("week")) {

@@ -122,4 +122,12 @@ class ModelTest {
         assertTrue(res.capped) // work budget hit
         assertTrue((System.nanoTime() - start) / 1_000_000 < 2000)
     }
+
+    @Test
+    fun clampTimerSecondsKeepsEditableRange() {
+        assertEquals(1, clampTimerSeconds(0))
+        assertEquals(1, clampTimerSeconds(-5))
+        assertEquals(30, clampTimerSeconds(30))
+        assertEquals(MAX_TIMER_SECONDS, clampTimerSeconds(1_000_000))
+    }
 }
