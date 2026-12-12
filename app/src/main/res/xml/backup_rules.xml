@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and older: everything is backed up except the (possibly large) program PDF. -->
+<full-backup-content>
+    <exclude domain="file" path="program.pdf" />
+</full-backup-content>
