@@ -44,30 +44,33 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val target = ProgramPdf.file(getApplication())
         viewModelScope.launch {
             message = try {
-                programLock.withLock { withContext(Dispatchers.IO) {
-                    val tmp = java.io.File.createTempFile("program", ".pdf.tmp", target.parentFile)
-                    try {
-                        var n = 0L
-                        getApplication<Application>().contentResolver.openInputStream(uri)!!.use { input ->
-                            tmp.outputStream().use { out ->
-                                val buf = ByteArray(64 * 1024)
-                                while (true) {
-                                    val r = input.read(buf)
-                                    if (r < 0) break
-                                    n += r
-                                    if (n > ProgramPdf.MAX_BYTES) throw IllegalArgumentException("File too large (max 30 MB)")
-                                    out.write(buf, 0, r)
+                programLock.withLock {
+                    withContext(Dispatchers.IO) {
+                        val tmp = java.io.File.createTempFile("program", ".pdf.tmp", target.parentFile)
+                        try {
+                            var n = 0L
+                            getApplication<Application>().contentResolver.openInputStream(uri)!!.use { input ->
+                                tmp.outputStream().use { out ->
+                                    val buf = ByteArray(64 * 1024)
+                                    while (true) {
+                                        val r = input.read(buf)
+                                        if (r < 0) break
+                                        n += r
+                                        if (n > ProgramPdf.MAX_BYTES) throw IllegalArgumentException("File too large (max 30 MB)")
+                                        out.write(buf, 0, r)
+                                    }
                                 }
                             }
+                            if (!ProgramPdf.isValid(tmp)) throw IllegalArgumentException("not a readable PDF")
+                            if (!tmp.renameTo(target)) throw java.io.IOException("could not store the file")
+                        } finally {
+                            tmp.delete() // no-op after a successful rename
                         }
-                        if (!ProgramPdf.isValid(tmp)) throw IllegalArgumentException("not a readable PDF")
-                        if (!tmp.renameTo(target)) throw java.io.IOException("could not store the file")
-                    } finally {
-                        tmp.delete() // no-op after a successful rename
                     }
-                } }
-                hasProgram = true
-                programVersion++
+                    // Still under the lock: the last file operation also decides what the UI shows.
+                    hasProgram = true
+                    programVersion++
+                }
                 "Guide PDF saved"
             } catch (e: Exception) {
                 "Could not add the PDF: ${e.message}"
@@ -79,9 +82,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val f = ProgramPdf.file(getApplication())
         // Same lock as imports, so the last operation decides the stored state; file I/O off the main thread.
         viewModelScope.launch {
-            val gone = programLock.withLock { withContext(Dispatchers.IO) { f.delete() || !f.exists() } }
-            // Only forget the PDF once it is really gone; otherwise it would silently come back on next launch.
-            if (gone) hasProgram = false else message = "Could not remove the guide PDF"
+            programLock.withLock {
+                val gone = withContext(Dispatchers.IO) { f.delete() || !f.exists() }
+                // Only forget the PDF once it is really gone; otherwise it would silently come back on next launch.
+                if (gone) hasProgram = false else message = "Could not remove the guide PDF"
+            }
         }
     }
 
