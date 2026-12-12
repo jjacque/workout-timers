@@ -28,6 +28,54 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** One-shot message for the UI (shown as a toast, then cleared). */
     var message by mutableStateOf<String?>(null)
 
+    /** Whether a program PDF is stored (see [ProgramPdf]). Not part of the YAML export. */
+    var hasProgram by mutableStateOf(ProgramPdf.file(app).exists())
+        private set
+
+    /** Bumped whenever the stored PDF changes, so an open reader reloads it. */
+    var programVersion by mutableStateOf(0)
+        private set
+
+    fun importProgram(uri: Uri) {
+        val target = ProgramPdf.file(getApplication())
+        viewModelScope.launch {
+            message = try {
+                withContext(Dispatchers.IO) {
+                    val tmp = java.io.File(target.parentFile, "program.pdf.tmp")
+                    try {
+                        var n = 0L
+                        getApplication<Application>().contentResolver.openInputStream(uri)!!.use { input ->
+                            tmp.outputStream().use { out ->
+                                val buf = ByteArray(64 * 1024)
+                                while (true) {
+                                    val r = input.read(buf)
+                                    if (r < 0) break
+                                    n += r
+                                    if (n > ProgramPdf.MAX_BYTES) throw IllegalArgumentException("File too large (max 30 MB)")
+                                    out.write(buf, 0, r)
+                                }
+                            }
+                        }
+                        if (!ProgramPdf.isValid(tmp)) throw IllegalArgumentException("not a readable PDF")
+                        if (!tmp.renameTo(target)) throw java.io.IOException("could not store the file")
+                    } finally {
+                        tmp.delete() // no-op after a successful rename
+                    }
+                }
+                hasProgram = true
+                programVersion++
+                "Program PDF saved"
+            } catch (e: Exception) {
+                "Could not add the PDF: ${e.message}"
+            }
+        }
+    }
+
+    fun removeProgram() {
+        ProgramPdf.file(getApplication()).delete()
+        hasProgram = false
+    }
+
     fun exportTo(uri: Uri) {
         val snapshot = data // immutable; serialized off the main thread
         viewModelScope.launch {

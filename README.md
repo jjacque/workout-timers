@@ -27,6 +27,8 @@ History: every run played to the end is logged (sequence, date, duration). The W
 Editing: timers and sequences open in full-screen editors with a ✕ (discard) and ✓ (save) button.
 Each list item has a ⋮ menu: Edit, Duplicate, Delete.
 
+Program (PDF): ⋮ → Add program (PDF) stores one PDF describing your training program. A **Program** button then appears in the top bar to read it (double-tap to zoom 2x); in the reader, ⋮ replaces or removes it. It is global (not tied to a sequence, timer or day), stays on the device (`program.pdf`) and is not part of YAML export/import. Max 30 MB.
+
 Export / import: ⋮ menu on the home screen -> Export to file (YAML), Import from file
 (add to existing or replace everything), Share (sends `workout-timers.yaml` as a file). Format example:
 
