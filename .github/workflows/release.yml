@@ -6,7 +6,11 @@ name: Release
 #   https://github.com/<owner>/<repo>/releases/download/<tag>/info.jerli.workouttimers.apk
 #   https://github.com/<owner>/<repo>/releases/latest/download/info.jerli.workouttimers.apk
 #
-# Signing secrets (Settings > Secrets and variables > Actions):
+# The signing secrets live in the `release` environment only (Settings > Environments > release), which
+# is restricted to v* tags and needs the maintainer's approval. The tests run in a separate job that has
+# no secrets, so test code in a tag can never read the signing keys.
+#
+# Signing secrets (environment `release` > Secrets):
 #   KEYSTORE_BASE64  base64 of the .jks file (base64 -w0 workout-timers-release.jks)
 #   STORE_PASSWORD   keystore password (also used as key password: PKCS12 keystore)
 # The key alias is `release` (set in the job env below).
@@ -19,11 +23,32 @@ permissions:
   contents: read
 
 jobs:
+  test:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    # No environment and no secrets: the tag's code runs here untrusted-ish, so it must not see the keys.
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # versionName/versionCode come from git tags
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      - name: Unit tests
+        run: ./gradlew testDebugUnitTest --stacktrace
+
   release:
     name: Build signed release APK
+    needs: test
     runs-on: ubuntu-latest
-    # Same manual gate as CI: the maintainer approves before the job (and its secrets) run.
-    environment: ci
+    # Manual gate; the environment is restricted to v* tags and holds the signing secrets.
+    environment: release
     timeout-minutes: 30
     permissions:
       contents: write # create the GitHub Release and upload the APK
@@ -57,8 +82,8 @@ jobs:
             echo "keyPassword=$KEYSTORE_PASSWORD"
           } > keystore.properties
 
-      - name: Unit tests and signed release APK
-        run: ./gradlew testDebugUnitTest assembleRelease --stacktrace
+      - name: Signed release APK
+        run: ./gradlew assembleRelease --stacktrace
 
       - name: Verify signature
         run: |
