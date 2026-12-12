@@ -74,6 +74,7 @@ fun HomeScreen(
     onEditTimer: (TimerDef) -> Unit,
     onEditSeq: (WorkoutSequence) -> Unit,
     onRun: (WorkoutSequence, List<Step>) -> Unit,
+    onOpenProgram: () -> Unit,
 ) {
     val context = LocalContext.current
     var tab by rememberSaveable { mutableIntStateOf(0) } // 0 = Sequences, 1 = Timers
@@ -123,12 +124,16 @@ fun HomeScreen(
     val importLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri -> if (uri != null) vm.importFrom(uri) }
+    val programLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri -> if (uri != null) vm.importProgram(uri) }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("Simple Workout Timers Manager") },
                 actions = {
+                    if (vm.hasProgram) TextButton(onClick = onOpenProgram) { Text("Program") }
                     Box {
                         IconButton(onClick = { topMenu = true }) {
                             Icon(Icons.Default.MoreVert, contentDescription = "Menu")
@@ -137,6 +142,10 @@ fun HomeScreen(
                             DropdownMenuItem(text = { Text("History") }, onClick = {
                                 topMenu = false
                                 showHistory = true
+                            })
+                            DropdownMenuItem(text = { Text(if (vm.hasProgram) "Replace program (PDF)" else "Add program (PDF)") }, onClick = {
+                                topMenu = false
+                                programLauncher.launch(arrayOf("application/pdf"))
                             })
                             DropdownMenuItem(text = { Text("Export to file (YAML)") }, onClick = {
                                 topMenu = false

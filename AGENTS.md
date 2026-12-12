@@ -38,6 +38,7 @@ Android lint **errors** fail the build; warnings do not. Unit tests live in `app
 | `HomeScreen.kt` | Tabs: Sequences, Timers, Week; item menus; export / import / share |
 | `SequenceEditor.kt`, `TimerEditor.kt` | Full-screen editors working on a draft, saved by the tick |
 | `History.kt` | `History` run log (`filesDir/history.json`, written by the service) and pure streak helpers |
+| `ProgramPdf.kt` | Global program PDF (`filesDir/program.pdf`, not in YAML) and its `PdfRenderer` reader screen |
 | `RunScreen.kt` | Display of `RunState`; sends commands to the service |
 
 ## Domain model

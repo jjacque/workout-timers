@@ -9,6 +9,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -30,6 +31,7 @@ sealed interface Screen {
     data class EditSeq(val draft: WorkoutSequence) : Screen
     data class EditTimer(val draft: TimerDef) : Screen
     data object Run : Screen
+    data object Program : Screen
 }
 
 class MainActivity : ComponentActivity() {
@@ -77,9 +79,21 @@ fun App(vm: AppViewModel = viewModel()) {
             onEditTimer = { screen = Screen.EditTimer(it) },
             onEditSeq = { screen = Screen.EditSeq(it) },
             onRun = ::run,
+            onOpenProgram = { screen = Screen.Program },
         )
         is Screen.EditTimer -> TimerEditor(vm, s.draft, onClose = { screen = Screen.Home })
         is Screen.EditSeq -> SequenceEditor(vm, s.draft, onClose = { screen = Screen.Home }, onRun = ::run)
         Screen.Run -> RunScreen(onExit = { screen = Screen.Home })
+        Screen.Program -> {
+            val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+                if (uri != null) vm.importProgram(uri)
+            }
+            LaunchedEffect(vm.hasProgram) { if (!vm.hasProgram) screen = Screen.Home }
+            if (vm.hasProgram) androidx.compose.runtime.key(vm.programVersion) { ProgramScreen(
+                onClose = { screen = Screen.Home },
+                onReplace = { picker.launch(arrayOf("application/pdf")) },
+                onRemove = { vm.removeProgram() },
+            ) }
+        }
     }
 }
