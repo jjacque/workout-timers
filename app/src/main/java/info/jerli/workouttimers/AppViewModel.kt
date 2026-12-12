@@ -9,6 +9,7 @@ import android.net.Uri
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.UUID
 
@@ -36,12 +37,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var programVersion by mutableStateOf(0)
         private set
 
+    /** Adding/replacing the PDF runs one at a time, so two picks never touch the same temp file. */
+    private val programLock = kotlinx.coroutines.sync.Mutex()
+
     fun importProgram(uri: Uri) {
         val target = ProgramPdf.file(getApplication())
         viewModelScope.launch {
             message = try {
-                withContext(Dispatchers.IO) {
-                    val tmp = java.io.File(target.parentFile, "program.pdf.tmp")
+                programLock.withLock { withContext(Dispatchers.IO) {
+                    val tmp = java.io.File.createTempFile("program", ".pdf.tmp", target.parentFile)
                     try {
                         var n = 0L
                         getApplication<Application>().contentResolver.openInputStream(uri)!!.use { input ->
@@ -61,7 +65,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     } finally {
                         tmp.delete() // no-op after a successful rename
                     }
-                }
+                } }
                 hasProgram = true
                 programVersion++
                 "Guide PDF saved"
@@ -72,8 +76,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun removeProgram() {
-        ProgramPdf.file(getApplication()).delete()
-        hasProgram = false
+        val f = ProgramPdf.file(getApplication())
+        // Only forget the PDF once it is really gone; otherwise it would silently come back on next launch.
+        if (f.delete() || !f.exists()) hasProgram = false else message = "Could not remove the guide PDF"
     }
 
     fun exportTo(uri: Uri) {
