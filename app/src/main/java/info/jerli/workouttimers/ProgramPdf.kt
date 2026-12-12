@@ -46,6 +46,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.locks.ReentrantLock
@@ -67,16 +70,18 @@ object ProgramPdf {
 
 /**
  * A PdfRenderer is not thread-safe and has one open page at a time: every access goes through [lock].
- * [close] waits for a page being rendered, and later renders are cancelled instead of failing.
+ * [close] never blocks the caller: later renders are cancelled at once and the renderer is closed after the
+ * render in progress (if any) ends.
  */
 private class PdfDoc(file: File) {
     private val fd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
     private val renderer = PdfRenderer(fd)
     private val lock = ReentrantLock()
-    private var closed = false
+    @Volatile private var closed = false
     val pageCount = renderer.pageCount
 
     suspend fun render(index: Int, widthPx: Int): Bitmap = withContext(Dispatchers.Default) {
+        if (closed) throw CancellationException("PDF closed") // queued renders give up without waiting for the lock
         lock.withLock {
             if (closed) throw CancellationException("PDF closed")
             renderer.openPage(index).use { page ->
@@ -90,14 +95,20 @@ private class PdfDoc(file: File) {
         }
     }
 
-    fun close() = lock.withLock {
+    /** Returns at once (it is called from the UI thread); the renderer is closed once a running render ends. */
+    fun close() {
         closed = true
-        runCatching { renderer.close() }
-        runCatching { fd.close() }
+        closer.launch {
+            lock.withLock {
+                runCatching { renderer.close() }
+                runCatching { fd.close() }
+            }
+        }
     }
 
     companion object {
         const val MAX_BITMAP_WIDTH = 2400 // keeps a page under ~30 MB
+        private val closer = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     }
 }
 
