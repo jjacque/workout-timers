@@ -64,6 +64,10 @@ Android lint **errors** fail the build; warnings do not. Unit tests live in `app
 - GitHub Actions in `.github/workflows` are pinned to full commit SHAs with a same-line version comment
   (`uses: actions/checkout@<sha> # v7.0.1`). Keep that format for new actions; Dependabot then updates
   both the SHA and the comment.
+- Gradle dependency verification is on (`gradle/verification-metadata.xml`) and the wrapper has a
+  `distributionSha256Sum`. After changing a dependency or the Gradle version, regenerate with
+  `./gradlew --write-verification-metadata sha256 --refresh-dependencies lintDebug testDebugUnitTest assembleDebug assembleRelease`
+  and update the wrapper sum (published at `<distributionUrl>.sha256`).
 - Target device is a Xiaomi on HyperOS, which kills background apps aggressively; see the README note.
 
 ## Git workflow
