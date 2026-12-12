@@ -77,8 +77,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun removeProgram() {
         val f = ProgramPdf.file(getApplication())
-        // Only forget the PDF once it is really gone; otherwise it would silently come back on next launch.
-        if (f.delete() || !f.exists()) hasProgram = false else message = "Could not remove the guide PDF"
+        // Same lock as imports, so the last operation decides the stored state; file I/O off the main thread.
+        viewModelScope.launch {
+            val gone = programLock.withLock { withContext(Dispatchers.IO) { f.delete() || !f.exists() } }
+            // Only forget the PDF once it is really gone; otherwise it would silently come back on next launch.
+            if (gone) hasProgram = false else message = "Could not remove the guide PDF"
+        }
     }
 
     fun exportTo(uri: Uri) {
