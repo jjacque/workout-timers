@@ -85,9 +85,14 @@ private class PdfDoc(file: File) {
         lock.withLock {
             if (closed) throw CancellationException("PDF closed")
             renderer.openPage(index).use { page ->
-                val w = widthPx.coerceIn(1, MAX_BITMAP_WIDTH)
-                val h = (w.toLong() * page.height / page.width).toInt().coerceAtLeast(1)
-                Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also {
+                var w = widthPx.coerceIn(1, MAX_BITMAP_WIDTH)
+                var h = (w.toLong() * page.height / page.width).coerceAtLeast(1)
+                if (w * h > MAX_BITMAP_PIXELS) { // tall/narrow pages: shrink both sides to the pixel budget
+                    val k = Math.sqrt(MAX_BITMAP_PIXELS.toDouble() / (w * h))
+                    w = (w * k).toInt().coerceAtLeast(1)
+                    h = (h * k).toLong().coerceAtLeast(1)
+                }
+                Bitmap.createBitmap(w, h.toInt(), Bitmap.Config.ARGB_8888).also {
                     it.eraseColor(AndroidColor.WHITE) // pages are transparent by default
                     page.render(it, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
                 }
@@ -107,7 +112,8 @@ private class PdfDoc(file: File) {
     }
 
     companion object {
-        const val MAX_BITMAP_WIDTH = 2400 // keeps a page under ~30 MB
+        const val MAX_BITMAP_WIDTH = 2400
+        const val MAX_BITMAP_PIXELS = 8_000_000L // ~32 MB per page bitmap, whatever the aspect ratio
         private val closer = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     }
 }
