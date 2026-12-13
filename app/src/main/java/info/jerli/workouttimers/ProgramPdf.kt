@@ -105,8 +105,8 @@ private class PdfDoc(file: File) {
         closed = true
         closer.launch {
             lock.withLock {
-                runCatching { renderer.close() }
-                runCatching { fd.close() }
+                try { renderer.close() } catch (_: Exception) {}
+                try { fd.close() } catch (_: Exception) {}
             }
         }
     }

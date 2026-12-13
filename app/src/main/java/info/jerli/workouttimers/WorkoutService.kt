@@ -78,14 +78,14 @@ object RunState {
  */
 object RunMarker {
     private fun file(context: Context) = java.io.File(context.filesDir, "run.active")
-    fun set(context: Context) { runCatching { file(context).createNewFile() } }
-    fun clear(context: Context) { runCatching { file(context).delete() } }
+    fun set(context: Context) { try { file(context).createNewFile() } catch (_: Exception) {} }
+    fun clear(context: Context) { try { file(context).delete() } catch (_: Exception) {} }
 
     /** True (and clears the marker) if a previous run ended without finishing or being stopped. */
     fun consumeInterrupted(context: Context): Boolean {
         if (RunState.active) return false
         val f = file(context)
-        return f.exists().also { if (it) runCatching { f.delete() } }
+        return f.exists().also { if (it) try { f.delete() } catch (_: Exception) {} }
     }
 }
 
@@ -202,7 +202,7 @@ class WorkoutService : Service() {
     }
 
     private fun vibrate() {
-        val v = getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+        val v = getSystemService(Vibrator::class.java)
         v?.vibrate(VibrationEffect.createOneShot(250, VibrationEffect.DEFAULT_AMPLITUDE))
     }
 
